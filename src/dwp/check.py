@@ -12,16 +12,17 @@ from dwp.image import Picture
 
 
 def seam(picture: Picture) -> float:
-    """How much stronger the step across the edge of a tile is than an average strong step inside it.
+    """How much stronger the step across the edge of a tile is than the strongest step inside it.
 
-    About 1 is a tile that joins itself. Far above 1, the edge shows as a line on a wall.
+    Up to 1 is a tile that joins itself. Far above 1, the edge shows as a line on a wall. A tile with one frame around
+    it, or one brick, has such a line on purpose.
     """
     values = picture[..., :3].astype(float).sum(-1) / 3
     worst = 0.0
     for field in (values, values.T):
         steps = np.abs(np.roll(field, -1, 1) - field).mean(0)
-        usual = np.quantile(steps[:-1], 0.9)
-        worst = max(worst, float((steps[-1] + 1) / (usual + 1)))
+        # the 4 keeps nearly plain tiles from being judged by a difference nobody sees
+        worst = max(worst, float((steps[-1] + 4) / (steps[:-1].max() + 4)))
     return worst
 
 
@@ -67,7 +68,7 @@ def check(
             problems.append("a tile has no see-through pixels, this one has")
         elif (strength := seam(picture)) > 1.5:
             problems.append(
-                f"its edges don't join: the step across them is {strength:.1f} times the usual one"
+                f"its edges don't join: the step across them is {strength:.1f} times the strongest one inside"
             )
     return problems
 
