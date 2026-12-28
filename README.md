@@ -1,4 +1,8 @@
-# draw-with-python
+[![PyPI version](https://img.shields.io/pypi/v/draw-with-python?label=PyPI)](https://pypi.org/project/draw-with-python/)
+[![Python versions](https://img.shields.io/pypi/pyversions/draw-with-python?label=Python)](https://pypi.org/project/draw-with-python/)
+[![Runs on Linux and Windows](https://img.shields.io/badge/runs_on-Linux_%7C_Windows-blue)](https://github.com/matejkadlec/draw-with-python/blob/master/.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/github/actions/workflow/status/matejkadlec/draw-with-python/ci.yml?branch=master&label=tests)](https://github.com/matejkadlec/draw-with-python/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/matejkadlec/draw-with-python?label=license)](https://github.com/matejkadlec/draw-with-python/blob/master/LICENSE)
 
 ![Draw with Python](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/title.png)
 
