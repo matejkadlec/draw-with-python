@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 import dwp
-from dwp import ramps
+from dwp import letters, ramps
 from dwp.minecraft import gui, icons, mobs, skins, tiles, worlds
 
 STONE = tiles.stone(seed=1)
@@ -24,6 +24,8 @@ CALLS = {
     "reduce_colors": lambda: dwp.reduce_colors(BALL, 2),
     "outline": lambda: dwp.outline(BALL, "#ff0000"),
     "drop_specks": lambda: dwp.drop_specks(STONE, 9),
+    "bevel": lambda: letters.bevel(BALL[..., 3] > 0, ramps.GOLD),
+    "extrude": lambda: dwp.extrude(BALL, 3),
     "recolor": lambda: dwp.recolor(BALL, ramps.GOLD, ramps.STEEL),
     "flip": lambda: dwp.flip(BALL),
     "mirror": lambda: dwp.mirror(BALL),
@@ -54,7 +56,7 @@ def test_input_stays_as_it_was(name):
 
 
 def public_functions():
-    for module in (dwp, tiles, icons, gui, mobs, skins, worlds):
+    for module in (dwp, letters, tiles, icons, gui, mobs, skins, worlds):
         for name, thing in vars(module).items():
             if inspect.isfunction(thing) and not name.startswith("_") and thing.__module__.startswith("dwp"):
                 yield f"{module.__name__}.{name}", thing

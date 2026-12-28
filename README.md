@@ -1,5 +1,7 @@
 # draw-with-python
 
+![Draw with Python](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/title.png)
+
 Draw pixel art in code. Made for Claude and other coding agents, and usable by people. It is general, but leans toward
 Minecraft textures.
 
@@ -50,7 +52,7 @@ The guide comes with the package:
 
 ```bash
 dwp guide            # how to work, and what makes a picture good
-dwp guide icons      # or tiles, mobs, worlds, gui, shapes
+dwp guide icons      # or tiles, mobs, worlds, gui, letters, shapes
 dwp sheet *.png      # a review sheet of finished pictures
 dwp check *.png --size 16 --palette my.gpl
 dwp mob mob.geo.json mob.png   # a Minecraft mob from all sides, with what is wrong with it
@@ -59,10 +61,11 @@ dwp mob mob.geo.json mob.png   # a Minecraft mob from all sides, with what is wr
 **With Claude:** copy [`skills/draw-with-python`](https://github.com/matejkadlec/draw-with-python/blob/master/skills/draw-with-python/SKILL.md) into your project's `.claude/skills/`,
 or tell it to install the library and read `python -m dwp guide`.
 
-## What comes next
+## More
 
-3D letters: see the
-[issues](https://github.com/matejkadlec/draw-with-python/issues) and [the design](https://github.com/matejkadlec/draw-with-python/blob/master/docs/design.md).
+What it can do is in the guide, why it is built this way in
+[the design](https://github.com/matejkadlec/draw-with-python/blob/master/docs/design.md), wishes and bugs are in the
+[issues](https://github.com/matejkadlec/draw-with-python/issues).
 
 ## License
 

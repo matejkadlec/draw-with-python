@@ -18,13 +18,13 @@ def pytest_addoption(parser):
 
 @pytest.fixture
 def picture(request):
-    def compare(drawn, name):
+    def compare(drawn, name, *, share=0.005):
         path = REFERENCE / f"{name}.png"
         if request.config.getoption("--update-pictures"):
             dwp.save(drawn, path)
             return
         assert path.exists(), f"no reference picture {name}: look at it, then run pytest --update-pictures"
-        if not dwp.same(dwp.load(path), drawn):
+        if not dwp.same(dwp.load(path), drawn, share=share):
             kept = dwp.save(drawn, OUT / f"{name}.png")
             pytest.fail(f"{name} changed; the new picture is in {kept}")
 

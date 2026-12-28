@@ -9,7 +9,10 @@
 - `dwp.minecraft.skins`: painters for mobs that work on the model, over the edges of its boxes: `smooth`, `bricks`,
   `rubble`, `wood`, `crystal`, over them `moss`, `crack` and `pixels`, with baked shade. The guide has a topic `mobs`
 - `dwp.minecraft.worlds`: landscapes of blocks with trees, plants, light, dark corners, sky and air; a guide topic
+- `dwp.letters`: our own block letters at any height and weight, and `extrude`, which makes a letter or any other
+  picture solid; a guide topic
 - `tiles.as_block`: tiles shown on a block
+- `outline(..., behind=True)` lays its colour under half see-through pixels too, for the soft edges of a `Scene`
 
 ## 0.1.0 (2026-12-28)
 

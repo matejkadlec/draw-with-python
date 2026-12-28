@@ -19,6 +19,7 @@ def on_ground(picture, border, color):
 if __name__ == "__main__":
     icons = dwp.scale(dwp.load(HERE / "icons.png"), 5)
     print(dwp.save(on_ground(icons, 20, "#2c2f3a"), SHOWN / "icons.png"))
+    print(dwp.save(dwp.load(HERE / "title.png"), SHOWN / "title.png"))
     print(dwp.save(dwp.load(HERE / "landscape.png"), SHOWN / "landscape.png"))
     mob = dwp.scale(dwp.load(HERE / "mob.png"), 2)
     print(dwp.save(on_ground(mob, 24, "#2c2f3a"), SHOWN / "mob.png"))
