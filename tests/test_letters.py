@@ -53,6 +53,9 @@ def test_openings_stay_open():
 
 
 def test_no_size_or_spacing_fails():
+    assert np.array_equal(
+        letters.write("A B", 36 / 2, weight=4.0, spacing=2.0), letters.write("A B", 18, weight=4, spacing=2)
+    )
     for height in range(5, 80):
         assert letters.write("A B!", height).shape[0] == height
         assert letters.write(" A B ", height, spacing=3 * height).any()

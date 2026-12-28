@@ -43,7 +43,7 @@ def title(width=1024):
         scene.add(solid.moved(-picture.shape[1] / 2, y, z), picture)
     drawn = scene.picture()
     for _ in range(max(width // 170, 1)):
-        drawn = dwp.outline(drawn, "#140e12")
+        drawn = dwp.outline(drawn, "#140e12", behind=True)
     return drawn
 
 

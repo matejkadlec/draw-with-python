@@ -12,7 +12,7 @@
 - `dwp.letters`: our own block letters at any height and weight, and `extrude`, which makes a letter or any other
   picture solid; a guide topic
 - `tiles.as_block`: tiles shown on a block
-- `outline` lays its colour under half see-through pixels beside the line, so that no light gap shows between both
+- `outline(..., behind=True)` lays its colour under half see-through pixels too, for the soft edges of a `Scene`
 
 ## 0.1.0 (2026-12-28)
 

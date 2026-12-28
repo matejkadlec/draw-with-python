@@ -39,9 +39,12 @@ def test_outline_outside_and_inside():
     assert (dwp.outline(block, "#000000", corners=True)[..., 3] > 0).sum() == 25
     soft = block.copy()
     soft[block[..., 3] > 0] = (255, 255, 255, 51)
-    lined = dwp.outline(soft, "#000000")
-    assert lined[2, 2].tolist() == [51, 51, 51, 255]  # nothing shines through beside the line
-    assert lined[3, 3].tolist() == [255, 255, 255, 51]
+    ghost = dwp.outline(soft, "#000000")
+    assert np.array_equal(ghost[2:5, 2:5], soft[2:5, 2:5])  # what is meant to be see-through stays so
+    behind = dwp.outline(soft, "#000000", behind=True)
+    assert (behind[2:5, 2:5] == (51, 51, 51, 255)).all()
+    assert np.array_equal(behind[..., 3] > 0, ghost[..., 3] > 0)
+    assert (dwp.outline(soft, "#ff0000", inside=True)[2, 2:5] == (255, 0, 0, 255)).all()
     within = dwp.outline(block, "#000000", inside=True)
     assert np.array_equal(within[..., 3], block[..., 3])
     assert (within[2:5, 2:5, 0] == 0).sum() == 8

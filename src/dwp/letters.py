@@ -144,6 +144,7 @@ def write(text: str, height: int = 18, *, weight: int | None = None, spacing: in
         raise ValueError(f"no letters {' '.join(sorted(missing))}; there are {known()}")
     if any(size != int(size) for size in (height, weight or 0, spacing or 0)):
         raise ValueError("height, weight and spacing are whole numbers of pixels")
+    height = int(height)
     if height < 5:
         raise ValueError("letters need a height of 5 pixels or more")
     most = height * 3 // 11  # three strokes above each other, and enough between them to read
@@ -151,6 +152,7 @@ def write(text: str, height: int = 18, *, weight: int | None = None, spacing: in
     if not 1 <= weight <= most:
         raise ValueError(f"a weight for letters of {height} pixels lies between 1 and {most}, not {weight}")
     spacing = max(round(weight / 2), 1) if spacing is None else spacing
+    weight, spacing = int(weight), int(spacing)
     if spacing < 0:
         raise ValueError("letters can't overlap: spacing is 0 or more")
     parts = []

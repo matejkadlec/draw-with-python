@@ -9,7 +9,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from dwp.color import Color, Ramp, rgb, to_oklab
-from dwp.image import Picture
+from dwp.image import Picture, paste
 
 Mask = NDArray[np.bool_]
 
@@ -51,11 +51,13 @@ def _around(mask: Mask, corners: bool) -> Mask:
     return grown[1:-1, 1:-1]
 
 
-def outline(picture: Picture, color: Color, *, corners: bool = False, inside: bool = False) -> Picture:
+def outline(
+    picture: Picture, color: Color, *, corners: bool = False, inside: bool = False, behind: bool = False
+) -> Picture:
     """Draw a line of one pixel around what is there, or on its own border with ``inside``.
 
-    ``corners`` closes the line over the corners too, which makes it look heavier. Half see-through pixels beside the
-    line, the soft edge of a picture from a ``Scene``, get its colour beneath them, so that nothing shines through.
+    ``corners`` closes the line over the corners too, which makes it look heavier. ``behind`` lays the colour
+    under every half see-through pixel too: for pictures from a ``Scene``, whose soft edges would leave a light gap.
     """
     solid = picture[..., 3] > 0
     line = (
@@ -65,10 +67,10 @@ def outline(picture: Picture, color: Color, *, corners: bool = False, inside: bo
     )
     result = picture.copy()
     result[line] = (*rgb(color), 255)
-    soft = _around(line, True) & solid & (picture[..., 3] < 255)
-    share = picture[soft][:, 3:] / 255
-    result[soft, :3] = np.round(picture[soft][:, :3] * share + np.array(rgb(color)) * (1 - share))
-    result[soft, 3] = 255
+    if behind:
+        ground = np.zeros_like(result)
+        ground[result[..., 3] > 0] = (*rgb(color), 255)
+        result = paste(ground, result)
     return result
 
 

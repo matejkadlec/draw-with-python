@@ -13,14 +13,15 @@ dwp.save(dwp.outline(dwp.paste(dwp.blank(front.shape[1] + 2, 20), front, 1, 1), 
 
 below = letters.bevel(letters.write("AT THE MILL", 8, weight=2), ramps.STONE)
 width = 640                                                          # and now as solid things in space
-fits = 0.9 * width / front.shape[1]                                  # pixels for a unit: the word takes 90 % of the width
+widest = max(front.shape[1], below.shape[1])
+fits = min(0.9 * width / widest, 6)                                  # pixels for a unit: a long word takes 90 % of the width
 scene = dwp.Scene(width, 260, target=(0, 13, 0), scale=fits, tilt=-12, distance=130)
 for word, deep, y in ((front, 8, 12), (below, 4, 0)):                # y is where the lower edge of a line lies
     solid = dwp.extrude(word, deep).lit(lambda normals: 0.75 + 0.25 * normals[:, 2] + 0.2 * normals[:, 1])
     scene.add(solid.moved(-word.shape[1] / 2, y, 0), word)
 title = scene.picture()
 for _ in range(4):                                                   # a dark line, 4 pixels wide
-    title = dwp.outline(title, "#1c0a08")
+    title = dwp.outline(title, "#1c0a08", behind=True)
 dwp.save(title, "title.png")
 ```
 
@@ -29,6 +30,9 @@ dwp.save(title, "title.png")
 - **`letters.write` gives a plain array,** so you can change it: take out pixels for cracks or add a sword in place of an I.
   For letters in several colours write each one alone, bevel it with its own ramp and `paste` them side by side.
 - **`dwp.extrude`** makes any picture solid, an item's icon too. Its walls have the colours of its edge pixels.
+- **Too large?** `scale` is how many pixels a pixel of the letters takes. Both lines above are 30 of them tall with the
+  gap, so a short word such as OAK needs a taller picture for a larger scale.
+- **`behind=True`** lays the line's colour under the soft edges of the scene, or a light gap stays between both.
 - **Look up at a title:** a `tilt` of -10 to -15 shows the lower sides and makes it large. Without a `distance` it stays
   a plan.
 
