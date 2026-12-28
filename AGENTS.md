@@ -39,6 +39,7 @@ uv run dwp guide              # the drawing guide that ships with the library
 | `skills/` | the Claude skill that points to the guide |
 | `tests/` | tests, with their reference pictures in `tests/reference/` |
 | `docs/` | the design and the plan |
+| `CHANGELOG.md` | what changed for users, by version |
 
 ## Rules
 
@@ -59,7 +60,9 @@ uv run dwp guide              # the drawing guide that ships with the library
 8. **The library takes a tool when a second picture needs it.** A one-off trick stays in the picture's script.
 9. **Names say what they do.** This is written for readers who see it for the first time: clear names, type hints, a
    docstring on what is public, no dense one-liners.
-10. **Public functions are a promise from v0.1.0 on.** A change that breaks callers goes into the changelog.
+10. **Public functions are a promise from v0.1.0 on.** What users notice goes into `CHANGELOG.md`; a change that breaks
+    callers is marked there.
+11. **The guide keeps up.** A new tool that agents should know gets its lines in `src/dwp/guide/`.
 
 ## Tests and pictures
 
@@ -75,8 +78,11 @@ uv run dwp guide              # the drawing guide that ships with the library
   through a pull request that closes its issue (`Closes #2`). One issue, one pull request.
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`.
 - Stage explicit paths and read `git diff --staged` before a commit. Secrets, scratch files and review sheets stay out.
-- Merge your own pull request once CI is green on both systems (squash). Leave it open when Matěj should decide
-  something first, and ask him.
+- **A second pair of eyes before the merge:** start a fresh review agent that has not seen the work, give it the pull
+  request and this file, and fix what it finds (bugs, broken promises, pictures that look wrong). This also holds for
+  changes that come from work on another project, such as Realmforge. Text and CI changes don't need it.
+- Merge your own pull request (squash) once that review has nothing serious open and CI is green on both systems. Leave
+  it open when Matěj should decide something first, and ask him.
 - Don't rewrite history on `master`, and don't discard uncommitted work you did not make.
 - Something worth doing that the pull request does not do becomes an issue.
 
@@ -84,3 +90,8 @@ uv run dwp guide              # the drawing guide that ships with the library
 
 Short and in plain words: what is different now, with the picture when there is one (before and after when it changed).
 Then what ran and passed, and what was not checked. End with a question only when something waits for him.
+
+## Releases
+
+Raise `version` in `pyproject.toml`, date the section in `CHANGELOG.md`, merge, then tag the merge commit `v<version>`.
+Projects pin that tag. The library is not on PyPI yet.

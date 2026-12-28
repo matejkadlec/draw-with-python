@@ -79,7 +79,7 @@ def test_check_names_every_problem(ball):
 
 def test_check_finds_a_seam():
     slope = np.tile(np.linspace(0, 1, 16), (16, 1))
-    assert "don't join" in dwp.check(dwp.colorize(slope, dwp.ramps.STONE), tile=True)[0]
+    assert "may not join" in dwp.check(dwp.colorize(slope, dwp.ramps.STONE), tile=True)[0]
 
 
 def test_commands(stone, ball, tmp_path, capsys):

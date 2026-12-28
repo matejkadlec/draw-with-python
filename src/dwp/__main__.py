@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import dwp
+from dwp import guide
 
 
 def _size(text: str) -> tuple[int, int]:
@@ -50,10 +51,21 @@ def _check(options: argparse.Namespace) -> int:
     return 1 if wrong else 0
 
 
+def _guide(options: argparse.Namespace) -> int:
+    # Windows consoles may not know every character of the text
+    sys.stdout.reconfigure(errors="replace") if hasattr(sys.stdout, "reconfigure") else None
+    print(guide.read(options.topic))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dwp", description="Draw pixel art in code.")
     parser.add_argument("--version", action="version", version=f"draw-with-python {dwp.__version__}")
     commands = parser.add_subparsers(title="commands")
+
+    text = commands.add_parser("guide", help="how to draw with this library; read it first")
+    text.add_argument("topic", nargs="?", default="start", help=f"one of {', '.join(guide.topics())}")
+    text.set_defaults(run=_guide)
 
     sheet = commands.add_parser("sheet", help="show pictures large and at their real size in one picture")
     sheet.add_argument("pictures", nargs="+", type=Path, help="PNG files, or folders with them")

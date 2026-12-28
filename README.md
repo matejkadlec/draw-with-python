@@ -1,10 +1,65 @@
 # draw-with-python
 
-A Python library for drawing pixel art in code, made for Claude and other coding agents and usable by people. It is
-general, but leans toward Minecraft textures: block tiles, item and spell icons, GUI parts, mob textures.
+Draw pixel art in code. Made for Claude and other coding agents, and usable by people. It is general, but leans toward
+Minecraft textures.
 
-**It is being built right now and is not usable yet.** The plan is in [docs/design.md](docs/design.md), the work in
-the [issues](https://github.com/matejkadlec/draw-with-python/issues).
+![Item icons](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/icons.png)
 
-- Needs only Python 3.12 or newer, numpy and Pillow. Runs on Linux and Windows.
-- License: [MIT](LICENSE).
+![Block tiles](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/tiles.png)
+
+![A window with spell icons](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/window.png)
+
+Every picture here comes from a script in [`examples/`](examples), drawn by Claude with this library. No image generator,
+no traced art.
+
+## Install
+
+Python 3.12 or newer, on Linux or Windows. It needs only numpy and Pillow.
+
+```bash
+pip install "git+https://github.com/matejkadlec/draw-with-python@v0.1.0"
+# or, in a uv project
+uv add --dev "draw-with-python @ git+https://github.com/matejkadlec/draw-with-python@v0.1.0"
+```
+
+## Use
+
+```python
+import dwp
+from dwp import Around, ramps
+from dwp.minecraft import tiles
+
+
+def berry(c):
+    c.circle(8, 9, 5, Around(6, 7, 8, [1, 0.7, 0.4, 0.15]))
+
+
+picture = dwp.relief(16, 16, berry, ramps.RUBY, edge="#1c0a12")
+wall = tiles.with_moss(tiles.bricks(seed=4, ramp=ramps.STONE), seed=4)
+
+dwp.save(picture, "berry.png")
+dwp.sheet([picture, wall], "sheet.png", ["berry", "mossy wall"])   # large and at real size, to look at
+print(dwp.check(wall, size=16, tile=True))                          # what is wrong with it, if anything
+```
+
+The guide comes with the package:
+
+```bash
+dwp guide            # how to work, and what makes a picture good
+dwp guide icons      # or tiles, gui, shapes
+dwp sheet *.png      # a review sheet of finished pictures
+dwp check *.png --size 16 --palette my.gpl
+```
+
+**With Claude:** copy [`skills/draw-with-python`](skills/draw-with-python/SKILL.md) into your project's `.claude/skills/`,
+or tell it to install the library and read `python -m dwp guide`.
+
+## What comes next
+
+Mob models with their textures, block landscapes and 3D letters: see the
+[issues](https://github.com/matejkadlec/draw-with-python/issues) and [the design](docs/design.md).
+
+## License
+
+[MIT](LICENSE) for the code and the sample pictures. "Minecraft" is a trademark of Mojang; this project is not connected
+with Mojang or Microsoft and holds none of their files.
