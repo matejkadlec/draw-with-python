@@ -1,0 +1,71 @@
+# Publishes a version to PyPI when its tag is pushed. The commands are in AGENTS.md, "Releases".
+# PyPI trusts this workflow (Trusted Publishing), so there is no token to keep. Its name and the environment's name are
+# part of that trust: renaming either needs the same change on PyPI.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.13"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v10.3.0
+
+      - name: The tag is on master, fits the version, and the version has its changes written down
+        run: |
+          git merge-base --is-ancestor HEAD origin/master || { echo "the tagged commit is not on master"; exit 1; }
+          version=$(uv version --short)
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME, but pyproject.toml says $version"; exit 1; }
+          grep -Eq "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$" CHANGELOG.md || { echo "CHANGELOG.md has no dated section for $version"; exit 1; }
+
+      - name: Test
+        run: |
+          uv sync --locked
+          uv run --no-sync pytest
+
+      - name: Build
+        run: uv build
+
+      - name: Try the built package on its own
+        run: |
+          uv venv /tmp/fresh
+          uv pip install --python /tmp/fresh dist/*.whl
+          /tmp/fresh/bin/dwp guide
+          /tmp/fresh/bin/dwp check "examples/*.png"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/draw-with-python/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - uses: astral-sh/setup-uv@v10.3.0
+
+      - name: Publish
+        run: uv publish --trusted-publishing always

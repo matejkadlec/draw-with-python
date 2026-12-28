@@ -9,7 +9,7 @@ Minecraft textures.
 
 ![A window with spell icons](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/window.png)
 
-Every picture here comes from a script in [`examples/`](examples), drawn by Claude with this library. No image generator,
+Every picture here comes from a script in [`examples/`](https://github.com/matejkadlec/draw-with-python/tree/master/examples), drawn by Claude with this library. No image generator,
 no traced art.
 
 ## Install
@@ -51,15 +51,15 @@ dwp sheet *.png      # a review sheet of finished pictures
 dwp check *.png --size 16 --palette my.gpl
 ```
 
-**With Claude:** copy [`skills/draw-with-python`](skills/draw-with-python/SKILL.md) into your project's `.claude/skills/`,
+**With Claude:** copy [`skills/draw-with-python`](https://github.com/matejkadlec/draw-with-python/blob/master/skills/draw-with-python/SKILL.md) into your project's `.claude/skills/`,
 or tell it to install the library and read `python -m dwp guide`.
 
 ## What comes next
 
 Mob models with their textures, block landscapes and 3D letters: see the
-[issues](https://github.com/matejkadlec/draw-with-python/issues) and [the design](docs/design.md).
+[issues](https://github.com/matejkadlec/draw-with-python/issues) and [the design](https://github.com/matejkadlec/draw-with-python/blob/master/docs/design.md).
 
 ## License
 
-[MIT](LICENSE) for the code and the sample pictures. "Minecraft" is a trademark of Mojang; this project is not connected
+[MIT](https://github.com/matejkadlec/draw-with-python/blob/master/LICENSE) for the code and the sample pictures. "Minecraft" is a trademark of Mojang; this project is not connected
 with Mojang or Microsoft and holds none of their files.
