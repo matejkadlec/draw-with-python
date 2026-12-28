@@ -4,8 +4,8 @@
 
 The first version on PyPI: things in space, from mobs to landscapes and titles.
 
-- `Scene` and `Quads`: textured faces in space, seen by a camera, with a depth buffer. In plain numpy, and seven to ten
-  times faster with numba (`pip install "draw-with-python[fast]"`), with the same picture
+- `Scene`, `Quads` and `join_quads`: textured faces in space, seen by a camera, with a depth buffer. In plain numpy, and
+  several times faster with numba (`pip install "draw-with-python[fast]"`), with the same picture
 - `dwp.minecraft.mobs`: models of boxes on bones, read and written as Bedrock geometry (GeckoLib, Blockbench), with a
   place on the texture for every box, poses, views from all sides and checks. `dwp mob` shows a finished one
 - `dwp.minecraft.skins`: painters for mobs that work on the model, over the edges of its boxes: `smooth`, `bricks`,

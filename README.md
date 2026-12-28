@@ -28,7 +28,7 @@ pip install draw-with-python
 uv add --dev draw-with-python
 ```
 
-With numba large scenes, such as landscapes, are drawn about ten times faster: `pip install "draw-with-python[fast]"`.
+With numba, large scenes such as landscapes are drawn several times faster: `pip install "draw-with-python[fast]"`.
 
 ## Use
 
