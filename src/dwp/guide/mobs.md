@@ -8,25 +8,26 @@ import dwp
 from dwp import ramps
 from dwp.minecraft import mobs, skins
 
-model = mobs.Model((64, 64), "geometry.pebble")              # how large the texture is, and the model's name
-stone = [skins.smooth(ramps.STONE), skins.moss(0.2)]         # painters, one after the other
-eyes = skins.pixels(["dy..dy", "dd..dd"], {"d": "#14141c", "y": "#8dcfec"}, at=(1, 3), glow="y")
+model = mobs.Model((64, 64), "geometry.potling")             # how large the texture is, and the model's name
+clay = [skins.smooth(ramps.CLAY), skins.moss(0.05)]          # painters, one after the other
+eyes = skins.pixels(["dd..dd", ".y..y."], {"d": "#2a1008", "y": "#ffd860"}, at=(1, 3), glow="y")
 
 body = model.bone("body", (0, 4, 0))
-body.box((-4, 3, -4), (8, 8, 8), paint=[*stone, eyes])       # corner with the smallest numbers, then the size
+body.box((-4, 3, -4), (8, 8, 8), paint=[*clay, eyes])        # corner with the smallest numbers, then the size
 for name, side in (("right_leg", -1), ("left_leg", 1)):      # the mob's own right is at -x
     leg = model.bone(name, (2 * side, 4, 0), parent="body")
-    leg.box((2 * side - 1.5, 0, -2), (3, 4, 4), paint=stone)
+    leg.box((2 * side - 1.5, 0, -2), (3, 4, 4), paint=clay)
+body.box((-3, 11, -3), (6, 2, 6), paint=skins.smooth(ramps.CLAY, tone=0.7, seed=1))
 
 texture = skins.paint(model)
-dwp.save(texture, "pebble.png")
-model.save("pebble.geo.json")
+dwp.save(texture, "potling.png")
+model.save("potling.geo.json")
 walks = {"left_leg": (25, 0, 0), "right_leg": (-25, 0, 0)}   # degrees round x, y and z
-mobs.sheet(model, texture, "out/pebble.png", poses={"walks": walks})
+mobs.sheet(model, texture, "out/potling.png", poses={"walks": walks})
 print(mobs.check(model, texture))
 ```
 
-`dwp mob pebble.geo.json pebble.png` shows and checks a finished one, also one from elsewhere. `mobs.load_model` reads
+`dwp mob potling.geo.json potling.png` shows and checks a finished one, also one from elsewhere. `mobs.load_model` reads
 one, so that you can paint it anew: give its boxes a `paint`.
 
 **Places** are pixels, 16 to a block. y goes up from the ground at 0, the mob looks toward -z. "left" and "right" are its
@@ -45,9 +46,9 @@ def stripes(face):
     face.cut((face.y == face.height - 1) & (face.x % 3 == 0))         # see-through: a torn hem
 
 
-pebble = mobs.view(model, texture, turn=30)
+potling = mobs.view(model, texture, turn=30)
 body.boxes[0].paint = stripes
-dwp.sheet([pebble, mobs.view(model, skins.paint(model), turn=30)], "out/stripes.png", tiled=False)
+dwp.sheet([potling, mobs.view(model, skins.paint(model), turn=30)], "out/stripes.png", tiled=False)
 ```
 
 What makes a mob good:
