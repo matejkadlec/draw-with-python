@@ -26,3 +26,7 @@ def matches(drawn, name):
 
 def test_icons():
     matches(np.concatenate([draw() for draw in example("icons").ICONS.values()], 1), "icons")
+
+
+def test_tiles():
+    matches(example("tiles").overview(), "tiles")

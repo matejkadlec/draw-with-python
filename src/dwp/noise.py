@@ -105,8 +105,13 @@ def cells(
     across, down = size if isinstance(size, tuple) else (size, size)
     columns, rows = max(1, round(width / across)), max(1, round(height / down))
     row, column = np.mgrid[0:rows, 0:columns]
-    center_x = (column + 0.5 + (chance(column, row, 1, seed=seed) - 0.5) * jitter) * width / columns
-    center_y = (row + 0.5 + (chance(column, row, 2, seed=seed) - 0.5) * jitter) * height / rows
+    # every row starts elsewhere, so that no border runs along the edge of a tile
+    slide = chance(row, 3, seed=seed) if seamless else 0.0
+    drop = float(chance(0, 4, seed=seed)) if seamless else 0.0
+    center_x = (column + 0.5 + slide + (chance(column, row, 1, seed=seed) - 0.5) * jitter) * width / columns
+    center_y = (row + 0.5 + drop + (chance(column, row, 2, seed=seed) - 0.5) * jitter) * height / rows
+    if seamless:
+        center_x, center_y = center_x % width, center_y % height
     centers = np.stack([center_x.ravel(), center_y.ravel()], -1)
     index = np.arange(len(centers))
     if seamless:  # the same cells again on every side
