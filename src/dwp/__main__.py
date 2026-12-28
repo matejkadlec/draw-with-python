@@ -9,6 +9,7 @@ from pathlib import Path
 
 import dwp
 from dwp import guide
+from dwp.minecraft import mobs
 
 
 def _size(text: str) -> tuple[int, int]:
@@ -72,6 +73,15 @@ def _check(options: argparse.Namespace) -> int:
     return 1 if wrong else 0
 
 
+def _mob(options: argparse.Namespace) -> int:
+    model = mobs.load_model(options.model, identifier=options.identifier)
+    texture = dwp.load(options.texture)
+    problems = mobs.check(model, texture)
+    mobs.sheet(model, texture, options.out, large=options.large)
+    print("\n".join([str(options.out), *problems]))
+    return 1 if problems else 0
+
+
 def _guide(options: argparse.Namespace) -> int:
     # Windows consoles may not know every character of the text
     sys.stdout.reconfigure(errors="replace") if hasattr(sys.stdout, "reconfigure") else None
@@ -103,6 +113,14 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--most-colors", type=int, help="how many colours are allowed")
     check.add_argument("--tile", action="store_true", help="it has to join itself on every side")
     check.set_defaults(run=_check)
+
+    mob = commands.add_parser("mob", help="show a Minecraft mob from all sides and check its model")
+    mob.add_argument("model", type=Path, help="Bedrock geometry, a .geo.json file")
+    mob.add_argument("texture", type=Path, help="its texture, a PNG file")
+    mob.add_argument("-o", "--out", type=Path, default=Path("out/mob.png"), help="where to write the picture")
+    mob.add_argument("--identifier", help="which model, when the file holds several")
+    mob.add_argument("--large", type=int, default=380, help="about how tall the large ones get")
+    mob.set_defaults(run=_mob)
     return parser
 
 
