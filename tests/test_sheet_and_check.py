@@ -56,14 +56,14 @@ def test_before_after_marks_the_change(ball):
 
 
 def test_check_finds_nothing_in_good_pictures(stone, ball):
-    assert dwp.check(stone, 16, dwp.ramps.STONE, 6, tile=True) == []
+    assert dwp.check(stone, 16, palette=dwp.ramps.STONE, most_colors=6, tile=True) == []
     assert dwp.check(ball, (16, 16), most_colors=8) == []
 
 
 def test_check_names_every_problem(ball):
     bad = dwp.paste(dwp.blank(8, 4, "#000000"), dwp.blank(1, 1, "#ff0000"), 0, 0)
     bad[3, 3, 3] = 100
-    found = "; ".join(dwp.check(bad, 16, dwp.ramps.STONE, 1, tile=True))
+    found = "; ".join(dwp.check(bad, 16, palette=dwp.ramps.STONE, most_colors=1, tile=True))
     for part in (
         "8x4, not 16x16",
         "1 pixels are half",
@@ -80,6 +80,34 @@ def test_check_names_every_problem(ball):
 def test_check_finds_a_seam():
     slope = np.tile(np.linspace(0, 1, 16), (16, 1))
     assert "may not join" in dwp.check(dwp.colorize(slope, dwp.ramps.STONE), tile=True)[0]
+
+
+def test_check_finds_a_seam_between_colors_of_one_brightness():
+    drawn = dwp.blank(16, 16, "#a00000")
+    for x in range(16):
+        drawn[:, x, 0], drawn[:, x, 2] = 160 - x * 10, x * 10
+    assert "may not join" in dwp.check(drawn, tile=True)[0]
+
+
+def test_sheet_says_what_does_not_fit(stone):
+    with pytest.raises(ValueError, match="names has 1 entries for 2 pictures"):
+        dwp.sheet([stone, stone], names=["one"])
+    with pytest.raises(ValueError, match="at least one picture"):
+        dwp.sheet([])
+    assert np.array_equal(dwp.sheet(stone, names="a"), dwp.sheet([stone], names=["a"]))
+
+
+def test_labels_leave_accents_out():
+    assert np.array_equal(dwp.label("Kámen č. 1"), dwp.label("Kamen c. 1"))
+
+
+def test_commands_know_patterns(stone, tmp_path, capsys):
+    dwp.save(stone, tmp_path / "a.png")
+    dwp.save(stone, tmp_path / "b.png")
+    assert main(["check", str(tmp_path / "*.png")]) == 0
+    assert capsys.readouterr().out.count("fine") == 2
+    assert main(["check", str(tmp_path / "x*.png")]) == 2
+    assert "no pictures in" in capsys.readouterr().err
 
 
 def test_commands(stone, ball, tmp_path, capsys):

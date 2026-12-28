@@ -19,7 +19,7 @@ Point = tuple[float, float]
 Points = Sequence[Point]
 
 
-def smooth(points: Points, closed: bool = False, steps: int = 12) -> list[Point]:
+def smooth(points: Points, *, closed: bool = False, steps: int = 12) -> list[Point]:
     """A soft curve through all the points."""
     given = np.array(points, float)
     count = len(given)

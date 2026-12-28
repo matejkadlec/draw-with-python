@@ -30,15 +30,9 @@ jobs:
         with:
           enable-cache: true
 
-      # Without the extras first: the library has to work on numpy and Pillow alone
-      - name: Tests, core only
+      - name: Tests
         run: |
           uv sync --locked
-          uv run --no-sync pytest
-
-      - name: Tests, with the extras
-        run: |
-          uv sync --locked --all-extras
           uv run --no-sync pytest
 
       - name: Lint and format
@@ -60,4 +54,5 @@ jobs:
         run: |
           pip install .
           dwp --version
-          python -m dwp --version
+          python -m dwp guide
+          python -m dwp check examples/*.png

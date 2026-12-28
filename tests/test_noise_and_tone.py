@@ -29,10 +29,15 @@ def test_seamless_noise_joins_itself(size):
         assert average[-1] <= average[:-1].max() * 1.15
 
 
+def test_noise_is_never_one_plain_value():
+    for size in (11, 16, 40):
+        assert np.ptp(dwp.noise(16, 16, size, seed=1)) > 0.05
+
+
 def test_noise_repeats_after_its_period():
     points = np.stack(np.mgrid[0:3:0.3, 0:4:0.3], -1)
-    assert dwp.noise_at(points + np.array([3, 4]), 7, (3, 4)) == pytest.approx(
-        dwp.noise_at(points, 7, (3, 4))
+    assert dwp.noise_at(points + np.array([3, 4]), seed=7, period=(3, 4)) == pytest.approx(
+        dwp.noise_at(points, seed=7, period=(3, 4))
     )
 
 

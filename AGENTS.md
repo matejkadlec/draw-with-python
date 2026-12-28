@@ -21,7 +21,7 @@ toward Minecraft textures: block tiles, item and spell icons, GUI parts, mob tex
 [uv](https://docs.astral.sh/uv/) manages Python and the packages. The same commands work on Linux, WSL and Windows.
 
 ```bash
-uv sync --all-extras          # set up, once and after pyproject.toml changes
+uv sync                       # set up, once and after pyproject.toml changes
 uv run pytest                 # tests
 uv run ruff check             # lint
 uv run ruff format            # format
@@ -35,7 +35,7 @@ uv run dwp guide              # the drawing guide that ships with the library
 | `src/dwp/` | the library; nothing in it knows about Minecraft except the next row |
 | `src/dwp/minecraft/` | tiles, icons, GUI parts, mobs, block worlds |
 | `src/dwp/guide/` | how to draw with the library, shipped inside the package |
-| `examples/` | one script per sample picture, with its PNG beside it |
+| `examples/` | one script per sample picture, with its PNG beside it; `readme.py` enlarges them for the README |
 | `skills/` | the Claude skill that points to the guide |
 | `tests/` | tests, with their reference pictures in `tests/reference/` |
 | `docs/` | the design and the plan |
@@ -49,7 +49,8 @@ uv run dwp guide              # the drawing guide that ships with the library
 2. **The core needs numpy and Pillow, nothing else.** Anything faster or heavier is an extra, and the library works
    without it. A new dependency needs a reason in `docs/design.md` and ready-made builds for Windows and Linux.
 3. **Pictures are plain numpy arrays:** RGBA, `uint8`, height x width x 4. Tone maps and height maps are `float`
-   arrays from 0 (dark) to 1 (light). Functions take arrays and return new ones; they don't change their input.
+   arrays from 0 (dark) to 1 (light). Functions take arrays and return new ones; they don't change their input. A seed, a switch and
+   every other option is given by name (`*` in the signature), so that options can be added later.
 4. **Same input, same picture.** Everything with chance takes a `seed`. No global random state, no clock.
 5. **Look at what you draw.** After a change that touches pictures, open the review sheet and look at it, large and
    at its real size. A green test does not say that a picture is good.

@@ -9,11 +9,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from dwp.color import Ramp, dither_pattern
-from dwp.noise import Field
+from dwp.fields import Field
 
 
 def colorize(
-    tones: Field, ramp: Ramp, where: NDArray[np.bool_] | None = None, dither: float = 0
+    tones: Field, ramp: Ramp, where: NDArray[np.bool_] | None = None, *, dither: float = 0
 ) -> NDArray[np.uint8]:
     """Give every tone its colour: 0 the ramp's darkest, 1 its lightest.
 
@@ -47,7 +47,7 @@ def _neighbour(field: Field, x: int, y: int, seamless: bool) -> Field:
 
 
 def light(
-    heights: Field, angle: float = 135, strength: float = 1, reach: int = 1, seamless: bool = True
+    heights: Field, *, angle: float = 135, strength: float = 1, reach: int = 1, seamless: bool = True
 ) -> Field:
     """How much light falls on a relief: 0 on flat ground, above 0 on slopes that face the light, below on others.
 
@@ -59,7 +59,7 @@ def light(
     return (-slope_x * np.cos(direction) + slope_y * np.sin(direction)) * strength
 
 
-def hollows(heights: Field, reach: int = 2, seamless: bool = True) -> Field:
+def hollows(heights: Field, *, reach: int = 2, seamless: bool = True) -> Field:
     """How deep a pixel lies below its surroundings: 0 on the open, up to 1 in a deep gap. Darken tones with it."""
     total = np.zeros_like(heights)
     count = 0

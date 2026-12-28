@@ -17,13 +17,15 @@ MOST_SEAM = 1.8
 def seam(picture: Picture) -> float:
     """How much stronger the step across the edge of a tile is than the strongest step inside it.
 
-    Up to 1 is a tile that joins itself. Far above 1, the edge shows as a line on a wall. A tile with one frame around
-    it, or one brick, has such a line on purpose.
+    Far above 1, the edge shows as a line on a wall. It finds hard edges, not soft ones: a wall on a sheet shows more.
+    A tile with one frame around it, or one brick, has such a line on purpose.
     """
-    values = picture[..., :3].astype(float).sum(-1) / 3
+    values = picture[..., :3].astype(float)
     worst = 0.0
-    for field in (values, values.T):
-        steps = np.abs(np.roll(field, -1, 1) - field).mean(0)
+    for field in (values, values.transpose(1, 0, 2)):
+        if field.shape[1] < 3:
+            continue
+        steps = np.abs(np.roll(field, -1, 1) - field).max(-1).mean(0)
         # the 4 keeps nearly plain tiles from being judged by a difference nobody sees
         worst = max(worst, float((steps[-1] + 4) / (steps[:-1].max() + 4)))
     return worst
@@ -32,6 +34,7 @@ def seam(picture: Picture) -> float:
 def check(
     picture: Picture,
     size: int | tuple[int, int] | None = None,
+    *,
     palette: Palette | Ramp | str | Path | None = None,
     most_colors: int | None = None,
     tile: bool = False,

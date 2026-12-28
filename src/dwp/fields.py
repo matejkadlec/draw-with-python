@@ -1,4 +1,4 @@
-"""Seeded noise. The same seed gives the same numbers on every machine: it is built on whole-number hashing."""
+"""Fields of seeded noise. The same seed gives the same numbers on every machine: it is built on whole-number hashing."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ Field = NDArray[np.float64]
 def chance(*places: ArrayLike, seed: int = 0) -> Field:
     """A number from 0 up to 1 for every place given by whole-number coordinates, without any pattern."""
     parts = np.broadcast_arrays(*[np.asarray(place).astype(np.int64) for place in places])
-    mixed = np.full(parts[0].shape, (seed * 0x9E3779B1 + 0x7F4A7C15) & 0xFFFFFFFF, np.uint64)
+    mixed = np.full(parts[0].shape, (int(seed) * 0x9E3779B1 + 0x7F4A7C15) & 0xFFFFFFFF, np.uint64)
     for part in parts:
         mixed = _stir(mixed ^ (part.astype(np.uint64) & 0xFFFFFFFF))
     return mixed.astype(np.float64) / 2**32
@@ -26,13 +26,13 @@ def _stir(value: NDArray[np.uint64]) -> NDArray[np.uint64]:
     return (value ^ (value >> 16)) & 0xFFFFFFFF
 
 
-def grain(width: int, height: int, seed: int = 0) -> Field:
+def grain(width: int, height: int, *, seed: int = 0) -> Field:
     """An independent number for every pixel."""
     y, x = np.mgrid[0:height, 0:width]
     return chance(x, y, seed=seed)
 
 
-def noise_at(points: ArrayLike, seed: int = 0, period: ArrayLike | None = None) -> Field:
+def noise_at(points: ArrayLike, *, seed: int = 0, period: ArrayLike | None = None) -> Field:
     """Smooth noise at any points in 1, 2 or 3 dimensions (last axis), with one random value per whole number.
 
     ``period`` makes it repeat after so many whole numbers in each dimension; 0 means that it does not.
@@ -57,6 +57,7 @@ def noise(
     width: int,
     height: int,
     size: float | tuple[float, float] = 4,
+    *,
     seed: int = 0,
     octaves: int = 1,
     seamless: bool = True,
@@ -64,7 +65,7 @@ def noise(
     """Soft patches about ``size`` pixels large, or (width, height) for long ones.
 
     ``octaves`` adds finer and weaker noise on top. A seamless field joins itself on every side; for that the size is
-    rounded so that whole patches fit.
+    rounded so that whole patches fit, at least two of them.
     """
     across, down = size if isinstance(size, tuple) else (size, size)
     y, x = np.mgrid[0:height, 0:width] + 0.5
@@ -72,10 +73,13 @@ def noise(
     for octave in range(octaves):
         cells = np.array([width / across, height / down]) * 2**octave
         if seamless:
-            cells = np.maximum(np.round(cells), 1)
+            # one patch alone would be the same everywhere; a single row or column needs no more
+            cells = np.maximum(np.round(cells), [min(width, 2), min(height, 2)])
         points = np.stack([x / width * cells[0], y / height * cells[1]], -1)
         # a shift of half a cell keeps the lattice off the pixel grid's edges
-        total += strength * noise_at(points + 0.5, seed + octave * 101, cells if seamless else None)
+        total += strength * noise_at(
+            points + 0.5, seed=seed + octave * 101, period=cells if seamless else None
+        )
         sum_of_strengths += strength
         strength /= 2
     return total / sum_of_strengths
@@ -94,13 +98,14 @@ def cells(
     width: int,
     height: int,
     size: float | tuple[float, float] = 6,
+    *,
     seed: int = 0,
     jitter: float = 0.8,
     seamless: bool = True,
 ) -> Cells:
     """Split the area into irregular cells about ``size`` pixels large, or (width, height).
 
-    ``jitter`` says how irregular: 0 is a regular grid, 1 is wild.
+    ``jitter`` says how irregular: 0 is rows of equal cells, each row shifted sideways like bricks, 1 is wild.
     """
     across, down = size if isinstance(size, tuple) else (size, size)
     columns, rows = max(1, round(width / across)), max(1, round(height / down))
@@ -119,12 +124,17 @@ def cells(
         centers = np.concatenate([centers + shift for shift in shifts])
         index = np.tile(index, 9)
     y, x = np.mgrid[0:height, 0:width] + 0.5
-    pixels = np.stack([x, y], -1)
-    distance = np.hypot(pixels[..., None, 0] - centers[:, 0], pixels[..., None, 1] - centers[:, 1])
-    nearest = distance.argmin(-1)
-    own = centers[nearest]
-    # the border between two cells runs halfway between their centres
-    apart = np.hypot(centers[:, 0] - own[..., None, 0], centers[:, 1] - own[..., None, 1])
-    away = (distance**2 - distance.min(-1)[..., None] ** 2) / np.maximum(2 * apart, 1e-9)
-    edge = np.where(apart > 1e-9, away, np.inf).min(-1)
-    return Cells(index[nearest], edge)
+    pixels = np.stack([x.ravel(), y.ravel()], -1)
+    owner, edge = np.zeros(len(pixels), np.int64), np.zeros(len(pixels))
+    for start in range(0, len(pixels), 1024):  # in parts, or large areas would need gigabytes
+        part = slice(start, start + 1024)
+        distance = ((pixels[part, None] - centers) ** 2).sum(-1)
+        nearest = distance.argmin(1)
+        # the border between two cells runs halfway between their centres
+        apart = np.sqrt(((centers - centers[nearest][:, None]) ** 2).sum(-1))
+        away = (distance - distance.min(1)[:, None]) / np.maximum(2 * apart, 1e-9)
+        owner[part] = index[nearest]
+        edge[part] = np.where(apart > 1e-9, away, np.inf).min(1)
+    if len(centers) == 1:
+        edge[:] = max(width, height)
+    return Cells(owner.reshape(height, width), edge.reshape(height, width))

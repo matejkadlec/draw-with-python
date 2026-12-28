@@ -22,6 +22,7 @@ def relief(
     draw: Callable[[Canvas], object],
     ramp: Ramp,
     edge: Color | None = None,
+    *,
     swell: float = 0,
     angle: float = 135,
     cover: float = 0.45,
@@ -40,6 +41,6 @@ def relief(
     if swell > 0:
         away = np.clip(depth_inside(np.pad(solid, 2)) / swell, 0, 1)
         heights = np.sqrt(1 - (1 - away) ** 2)
-        tones = tones + light(heights, angle, strength=0.7, seamless=False)[2:-2, 2:-2]
+        tones = tones + light(heights, angle=angle, strength=0.7, seamless=False)[2:-2, 2:-2]
     picture = colorize(tones, ramp, solid)
     return picture if edge is None else outline(picture, edge)

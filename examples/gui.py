@@ -15,11 +15,13 @@ EDGE = "#140e12"
 
 def _put(icon, draw, ramp, edge=EDGE, swell=0.0):
     size = icon.shape[0]
-    return dwp.paste(icon, dwp.relief(size, size, draw, ramp, edge, swell))
+    return dwp.paste(icon, dwp.relief(size, size, draw, ramp, edge, swell=swell))
 
 
 def ember_spear():
-    icon = icons.ground(SIZE, dwp.ramp("#1c0806", "#4c1408", "#94340c", steps=6), (14, 8), rays=7, seed=2)
+    icon = icons.ground(
+        SIZE, dwp.ramp("#1c0806", "#4c1408", "#94340c", steps=6), middle=(14, 8), rays=7, seed=2
+    )
 
     def tail(c):
         c.polygon(
@@ -55,7 +57,7 @@ def frost_ring():
 
 
 def stone_skin():
-    icon = icons.ground(SIZE, dwp.ramp("#120e14", "#34283c", "#5c4a64", steps=6), (11, 9), seed=8)
+    icon = icons.ground(SIZE, dwp.ramp("#120e14", "#34283c", "#5c4a64", steps=6), middle=(11, 9), seed=8)
 
     def shield(c):
         outline = [
@@ -74,7 +76,7 @@ def stone_skin():
 
 
 def thorn_whip():
-    icon = icons.ground(SIZE, dwp.ramp("#08140a", "#163a1c", "#2e6428", steps=6), (8, 13), seed=1)
+    icon = icons.ground(SIZE, dwp.ramp("#08140a", "#163a1c", "#2e6428", steps=6), middle=(8, 13), seed=1)
     vine = dwp.smooth(
         [(2, 18), (6, 19), (9, 14), (6.4, 8.6), (10.6, 4.4), (15.6, 7), (14.6, 12.4), (19.6, 14.4)]
     )

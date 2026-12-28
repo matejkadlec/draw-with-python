@@ -8,13 +8,13 @@ import numpy as np
 
 from dwp import ramps
 from dwp.color import Color, Ramp, rgb
+from dwp.fields import Field, chance, noise
 from dwp.image import Picture, blank, paste
-from dwp.noise import Field, chance, noise
 from dwp.pixel import depth_inside
 from dwp.tone import colorize
 
 
-def stretch(picture: Picture, width: int, height: int, border: int, repeat: bool = True) -> Picture:
+def stretch(picture: Picture, width: int, height: int, border: int, *, repeat: bool = True) -> Picture:
     """Bring a frame to another size: the corners stay, the sides and the middle repeat (or are pulled)."""
     old_height, old_width = picture.shape[:2]
     if width < 2 * border or height < 2 * border:
@@ -29,7 +29,7 @@ def stretch(picture: Picture, width: int, height: int, border: int, repeat: bool
     return picture[places(height, old_height)][:, places(width, old_width)]
 
 
-def bevel(width: int, height: int, tones: Sequence[float], ramp: Ramp, sunken: bool = False) -> Picture:
+def bevel(width: int, height: int, tones: Sequence[float], ramp: Ramp, *, sunken: bool = False) -> Picture:
     """A frame of nested lines, one tone each from outside in, lit from the upper left. The middle stays open."""
     y, x = np.mgrid[0:height, 0:width]
     line = np.minimum(np.minimum(x, width - 1 - x), np.minimum(y, height - 1 - y))
@@ -44,7 +44,7 @@ def bevel(width: int, height: int, tones: Sequence[float], ramp: Ramp, sunken: b
 
 
 def ornate_frame(
-    width: int, height: int, ramp: Ramp = ramps.BRONZE, gem: Ramp | None = None, edge: Color = "#17111a"
+    width: int, height: int, *, ramp: Ramp = ramps.BRONZE, gem: Ramp | None = None, edge: Color = "#17111a"
 ) -> Picture:
     """A metal frame 6 pixels wide with a groove and round studs in the corners, holding gems when ``gem`` is given."""
     frame = bevel(width, height, [0, 0.62, 0.82, 0.3, 0.55, 0], ramp)
@@ -73,10 +73,16 @@ def ornate_frame(
 
 
 def parchment(
-    width: int, height: int, ramp: Ramp = ramps.PARCHMENT, seed: int = 0, torn: float = 0, fibres: float = 0.5
+    width: int,
+    height: int,
+    *,
+    seed: int = 0,
+    ramp: Ramp = ramps.PARCHMENT,
+    torn: float = 0,
+    fibres: float = 0.5,
 ) -> Picture:
     """Old paper: soft stains, short fibres, darker toward its border. ``torn`` eats so many pixels into the edges."""
-    paper = noise(width, height, 22, seed, octaves=3, seamless=False)
+    paper = noise(width, height, 22, seed=seed, octaves=3, seamless=False)
     tones = 0.74 + 0.34 * (paper - 0.5)
     y, x = np.mgrid[0:height, 0:width]
     line = np.minimum(np.minimum(x, width - 1 - x), np.minimum(y, height - 1 - y)).astype(float)
@@ -87,7 +93,7 @@ def parchment(
     tones -= 0.34 * np.exp(-line / 3.2) + 0.12 * np.exp(-line / 14)
     hair = (chance(x // 3, y, seed=seed + 5) < 0.02 * fibres) & (chance(x, y, seed=seed + 6) < 0.8)
     tones -= np.where(hair, 0.13, 0)
-    spots = noise(width, height, 9, seed + 9, seamless=False)
+    spots = noise(width, height, 9, seed=seed + 9, seamless=False)
     tones -= 0.16 * np.clip((spots - 0.76) / 0.24, 0, 1)
     return colorize(np.clip(tones, 0.02, 0.97), ramp, solid, dither=0.5)
 
@@ -100,12 +106,14 @@ def _ragged(width: int, height: int, deep: float, seed: int) -> Field:
     result = np.zeros((height, width))
     for side in range(4):
         length, place = (width, x) if side < 2 else (height, y)
-        bite = noise(length, 1, 7, seed + 20 + side, octaves=3, seamless=False)[0]
+        bite = noise(length, 1, 7, seed=seed + 20 + side, octaves=3, seamless=False)[0]
         result = np.where(nearest == side, np.round(bite * deep)[place], result)
     return result
 
 
-def slot(width: int = 18, height: int = 18, ramp: Ramp = ramps.BRONZE, inside: Color = "#2b2118") -> Picture:
+def slot(
+    width: int = 18, height: int = 18, *, ramp: Ramp = ramps.BRONZE, inside: Color = "#2b2118"
+) -> Picture:
     """A sunken place for an item: 18 x 18 around an item of 16 x 16."""
     result = blank(width, height, inside)
     y, x = np.mgrid[0:height, 0:width]
@@ -115,13 +123,13 @@ def slot(width: int = 18, height: int = 18, ramp: Ramp = ramps.BRONZE, inside: C
 
 
 def tab(
-    width: int, height: int, active: bool, ramp: Ramp = ramps.PARCHMENT, edge: Color = "#2a1a10"
+    width: int, height: int, *, active: bool, ramp: Ramp = ramps.PARCHMENT, edge: Color = "#2a1a10"
 ) -> Picture:
     """A tab that hangs from the lower edge of a window. The active one is lighter and has no line on top."""
     y, x = np.mgrid[0:height, 0:width]
     round_corner = (np.minimum(x, width - 1 - x) + (height - 1 - y)) < 2
     tones = np.full((height, width), 0.74 if active else 0.42)
-    tones += 0.1 * (noise(width, height, 8, 3, octaves=2, seamless=False) - 0.5)
+    tones += 0.1 * (noise(width, height, 8, seed=3, octaves=2, seamless=False) - 0.5)
     tones += (
         np.where(x == 1, 0.12, 0) - np.where(x == width - 2, 0.12, 0) - np.where(y == height - 2, 0.12, 0)
     )
@@ -136,7 +144,7 @@ def tab(
     return result
 
 
-def divider(width: int, ramp: Ramp = ramps.BRONZE, tones: tuple[float, float] = (0.35, 0.8)) -> Picture:
+def divider(width: int, *, ramp: Ramp = ramps.BRONZE, tones: tuple[float, float] = (0.35, 0.8)) -> Picture:
     """A thin line with a small diamond in the middle, pointed at both ends. 5 pixels high."""
     y, x = np.mgrid[0:5, 0:width]
     from_middle = np.abs(x - (width - 1) / 2)
@@ -149,6 +157,7 @@ def divider(width: int, ramp: Ramp = ramps.BRONZE, tones: tuple[float, float] = 
 def window(
     width: int,
     height: int,
+    *,
     seed: int = 0,
     paper: Ramp = ramps.PARCHMENT,
     metal: Ramp = ramps.BRONZE,
@@ -156,5 +165,5 @@ def window(
 ) -> Picture:
     """A window of parchment in an ornate frame."""
     result = blank(width, height)
-    result = paste(result, parchment(width - 6, height - 6, paper, seed), 3, 3)
-    return paste(result, ornate_frame(width, height, metal, gem))
+    result = paste(result, parchment(width - 6, height - 6, seed=seed, ramp=paper), 3, 3)
+    return paste(result, ornate_frame(width, height, ramp=metal, gem=gem))

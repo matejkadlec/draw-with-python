@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 
@@ -35,9 +36,26 @@ def test_names_in_the_guide_exist(topic):
             assert hasattr(places[place], name), f"{place}.{name}"
 
 
-def test_the_first_example_runs(tmp_path, monkeypatch):
+def documents():
+    yield from ((topic, guide.read(topic)) for topic in guide.topics())
+    yield "README", (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("name", "text"), [pytest.param(*pair, id=pair[0]) for pair in documents()])
+def test_examples_run(name, text, tmp_path, monkeypatch):
+    """The examples of one document run one after the other, as someone who copies them would do it."""
     monkeypatch.chdir(tmp_path)
-    code = re.search(r"```python\n(.*?)```", guide.read(), re.S).group(1)
-    exec(compile(code, "guide", "exec"), {})
-    assert (tmp_path / "blade.png").exists()
-    assert (tmp_path / "out" / "sheet.png").exists()
+    examples = re.findall(r"```python\n(.*?)```", text, re.S)
+    assert examples
+    known = {}
+    for example in examples:
+        exec(compile(example, name, "exec"), known)
+    if name != "shapes":
+        assert list(tmp_path.rglob("*.png"))
+
+
+def test_the_guide_names_every_ready_ramp():
+    from dwp import ramps
+
+    ready = {name for name in vars(ramps) if name.isupper()}
+    assert ready == set(re.findall(r"`([A-Z_]+)`", guide.read("tiles")))

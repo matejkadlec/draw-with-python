@@ -15,7 +15,7 @@ EDGE = "#17111a"
 
 
 def part(draw, ramp, edge=EDGE, swell=0.0):
-    return dwp.relief(SIZE, SIZE, draw, ramp, edge, swell)
+    return dwp.relief(SIZE, SIZE, draw, ramp, edge, swell=swell)
 
 
 def stack(*parts):

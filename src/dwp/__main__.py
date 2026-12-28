@@ -20,12 +20,20 @@ def _size(text: str) -> tuple[int, int]:
 
 
 def _files(paths: Sequence[Path]) -> list[Path]:
-    """The given pictures, and those inside given folders."""
+    """The given pictures, those inside given folders, and those that patterns like ``*.png`` stand for.
+
+    The shells of Windows hand such patterns over as they are.
+    """
     found: list[Path] = []
     for path in paths:
-        found += sorted(path.glob("*.png")) if path.is_dir() else [path]
+        if path.is_dir():
+            found += sorted(path.glob("*.png"))
+        elif any(sign in path.name for sign in "*?[") and not path.exists():
+            found += sorted(path.parent.glob(path.name))
+        else:
+            found.append(path)
     if not found:
-        raise FileNotFoundError("no pictures there")
+        raise FileNotFoundError(f"no pictures in {', '.join(str(path) for path in paths)}")
     return found
 
 
@@ -35,9 +43,10 @@ def _sheet(options: argparse.Namespace) -> int:
     if options.before:
         if len(pictures) != 1:
             raise ValueError("--before takes one picture to compare it with")
-        dwp.before_after(dwp.load(options.before), pictures[0], options.out, options.large)
+        dwp.before_after(dwp.load(options.before), pictures[0], options.out, large=options.large)
     else:
-        dwp.sheet(pictures, options.out, [path.stem for path in files], options.tiled, options.large)
+        names = [path.stem for path in files]
+        dwp.sheet(pictures, options.out, names, tiled=options.tiled, large=options.large)
     print(options.out)
     return 0
 
@@ -45,7 +54,13 @@ def _sheet(options: argparse.Namespace) -> int:
 def _check(options: argparse.Namespace) -> int:
     wrong = 0
     for path in _files(options.pictures):
-        problems = dwp.check(dwp.load(path), options.size, options.palette, options.most_colors, options.tile)
+        problems = dwp.check(
+            dwp.load(path),
+            options.size,
+            palette=options.palette,
+            most_colors=options.most_colors,
+            tile=options.tile,
+        )
         wrong += bool(problems)
         print(f"{path}: {'; '.join(problems) if problems else 'fine'}")
     return 1 if wrong else 0

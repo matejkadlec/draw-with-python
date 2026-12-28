@@ -1,9 +1,9 @@
 """Draw pixel art in code. Pictures are numpy arrays: RGBA, ``uint8``, height x width x 4."""
 
-from importlib.metadata import version
+from importlib.metadata import version as _version
 
 from dwp import ramps
-from dwp.check import check, seam
+from dwp.checks import check, seam
 from dwp.color import (
     Palette,
     dither_pattern,
@@ -18,15 +18,15 @@ from dwp.color import (
     to_oklab,
 )
 from dwp.compare import changed, same
+from dwp.fields import Cells, cells, chance, grain, noise, noise_at
 from dwp.image import Picture, blank, crop, load, paste, save, scale, shrink, tile, trim
-from dwp.noise import Cells, cells, chance, grain, noise, noise_at
 from dwp.pixel import depth_inside, drop_specks, flip, mirror, outline, recolor, sprite
-from dwp.relief import relief
+from dwp.reliefs import relief
 from dwp.shape import Along, Around, Canvas, arc, bezier, smooth
-from dwp.sheet import before_after, label, sheet
+from dwp.sheets import before_after, label, sheet
 from dwp.tone import colorize, hollows, light, spread
 
-__version__ = version("draw-with-python")
+__version__ = _version("draw-with-python")
 
 __all__ = [
     "Along",

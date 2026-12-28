@@ -4,13 +4,20 @@
 than the picture and is averaged down, so fractions of pixels count.
 
 ```python
-def draw(c):
-    c.polygon(points, tone, holes=[other_points])
-    c.circle(x, y, radius, tone)              # radius (3, 2) makes an oval
-    c.rectangle(x, y, width, height, tone)
-    c.line(points, width, tone)               # width (3, 1) gets thinner toward the end
-    with c.moved(x=2, turn=45, size=(-1, 1), about=(8, 8)):
-        c.rectangle(...)                      # moved, turned counterclockwise, mirrored
+import dwp
+from dwp import ramps
+
+
+def buckle(c):
+    c.polygon([(2, 3), (14, 3), (14, 13), (2, 13)], 0.5, holes=[[(5, 6), (11, 6), (11, 10), (5, 10)]])
+    c.circle(8, 3, 1.5, 0.9)                                 # x, y, radius, tone; a radius (3, 2) makes an oval
+    c.rectangle(7, 5, 2, 6, 0.8)                             # x, y, width, height, tone
+    c.line([(3, 12), (13, 12)], (2, 1), 0.2)                 # points, width, tone; here thinner toward the end
+    with c.moved(x=2, turn=45, size=(-1, 1), about=(8, 8)):  # moved, turned counterclockwise, mirrored
+        c.rectangle(3, 7, 2, 2, 1)
+
+
+picture = dwp.relief(16, 16, buckle, ramps.GOLD, edge="#2a1608")
 ```
 
 **Points** are lists of (x, y), so they can be made and joined:
@@ -27,8 +34,9 @@ def draw(c):
 Good to know:
 
 - Later shapes cover earlier ones, inside one relief and between reliefs.
-- `edge` draws the outline around that relief only. For one line around the whole picture, leave it out and call
-  `dwp.outline(picture, color)` at the end.
+- `edge` draws the outline around that relief only, one pixel outside the shape. A shape that touches the border of
+  the picture has no room for it. For one line around the whole picture, leave `edge` out and
+  call `dwp.outline(picture, color)` at the end.
 - `swell=3` rounds a shape from its border inward and lights it. Good for stones and drops, too soft for blades.
 - A pixel is drawn when 45 % of it is covered. When a thin part breaks up, make it wider or move it by half a pixel.
 - Small things of a few pixels are easier as text: `dwp.sprite([".rr.", "rwwr", ".rr."], {"r": "#a02020", "w": "#ffffff"})`.
