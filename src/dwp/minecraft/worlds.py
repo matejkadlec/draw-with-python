@@ -117,7 +117,7 @@ class World:
         width, height, depth = self.blocks.shape
         if not np.isfinite(heights).all():
             raise ValueError("heights has places without a finite number")
-        level = np.asarray(heights).round().astype(int).T
+        level = np.maximum(heights, -1).round().astype(int).T
         if level.shape != (width, depth):
             raise ValueError(f"heights is {level.shape[::-1]}, the world is {(depth, width)} from above")
         if level.size and level.max() >= height:
@@ -249,7 +249,7 @@ class World:
             found.append(places)
             uv.append((on_tile + np.array([_COLUMN.get(name, 1), kind - 1])) * self._size())
             there = np.clip(outer + 1, (0, 1, 0), np.array(sun.shape) - 1)
-            light = _seen(sun[tuple(there.T)])
+            light = _seen(np.where(outer[:, 1] < 0, 1, sun[tuple(there.T)]))  # under the world it is bright
             shade.append(np.repeat(_BRIGHT[name] * light[:, None], 4, 1))
         return Quads(np.concatenate(found), np.concatenate(uv), np.concatenate(shade))
 

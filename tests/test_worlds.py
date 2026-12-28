@@ -133,6 +133,16 @@ def test_a_long_part_gets_darker_on_its_way_in():
     assert np.allclose(runner, 0.35 + 0.65 * np.array([0, 0, 0, *np.arange(1, 11) / 10]))
 
 
+def test_a_post_that_reaches_under_the_world_is_bright_all_the_way():
+    world = small()
+    world.fill("stone", (0, 0, 0), (4, 1, 4))
+    world.part("stone", (1, -3, 4.5), (0.5, 8, 1))
+    quads = world.quads()
+    front = np.isclose(quads.corners[..., 2], 5.5).all(1)
+    assert front.sum() == 8
+    assert np.allclose(quads.shade[front], 0.8)
+
+
 def test_light_reaches_nine_steps_and_never_comes_from_below():
     tunnel = small(14, 4, 3)
     tunnel.fill("stone", (0, 0, 0), (12, 3, 2))
@@ -179,8 +189,9 @@ def test_land_follows_the_heights():
             assert (column[max(level - 2, 0) : level] == world.number("dirt")).all()
             assert (column[: max(level - 2, 0)] == world.number("stone")).all()
     world.blocks[:] = 0
-    world.land(np.full((4, 6), -1), "grass", "dirt", "stone")
-    assert not world.blocks.any()
+    for below in (-1, -1e30):
+        world.land(np.full((4, 6), below), "grass", "dirt", "stone")
+        assert not world.blocks.any()
     assert world.ground(0, 0) == 0
     with pytest.raises(ValueError, match="up to 12, but the highest place of the world is 11"):
         world.land(np.full((4, 6), 12), "grass", "dirt", "stone")
