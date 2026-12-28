@@ -73,6 +73,8 @@ class World:
         shapes = {picture.shape for kind in self._kinds for picture in kind[1:4]} | {
             p.shape for p in (top, side, bottom)
         }
+        if any(shape[0] != shape[1] for shape in shapes):
+            raise ValueError(f"the tiles of {name!r} are not square")
         if len(shapes) > 1:
             raise ValueError(
                 f"all tiles of a world have one size, not {sorted(shape[:2] for shape in shapes)}"
@@ -89,7 +91,10 @@ class World:
         raise ValueError(f"no block {name!r}, only {', '.join(kind.name for kind in self._kinds) or 'air'}")
 
     def fill(self, name: str, start: Sequence[int], end: Sequence[int]) -> None:
-        """Fill a box of places, from ``start`` up to and with ``end``. What lies outside the grid is left out."""
+        """Fill a box of places, from ``start`` up to and with ``end``, or empty it with the name "".
+
+        What lies outside the grid is left out.
+        """
         low = [max(min(a, b), 0) for a, b in zip(start, end, strict=True)]
         high = [max(max(a, b) + 1, 0) for a, b in zip(start, end, strict=True)]
         self.blocks[low[0] : high[0], low[1] : high[1], low[2] : high[2]] = self.number(name) if name else 0
@@ -141,10 +146,21 @@ class World:
     def texture(self) -> Picture:
         """The tiles of all blocks and the plants' pictures in one picture, for ``quads``."""
         rows = [np.concatenate(kind[1:4], 1) for kind in self._kinds]
-        size = self._size()
+        rows += [picture for picture, _ in self._plant_pictures().values()]
+        if not rows:
+            return blank(1, 1)
+        wide = max(row.shape[1] for row in rows)
+        return np.concatenate([paste(blank(wide, row.shape[0]), row) for row in rows])
+
+    def _plant_pictures(self) -> dict[int, tuple[Picture, int]]:
+        """Every picture of a plant once, and the row of the texture where it begins."""
+        found: dict[int, tuple[Picture, int]] = {}
+        top = len(self._kinds) * self._size()
         for *_, picture in self._plants:
-            rows.append(paste(blank(3 * size, picture.shape[0]), picture, 0, 0))
-        return np.concatenate(rows) if rows else blank(1, 1)
+            if id(picture) not in found:
+                found[id(picture)] = picture, top
+                top += picture.shape[0]
+        return found
 
     def _size(self) -> int:
         return self._kinds[0].top.shape[0] if self._kinds else 16
@@ -155,8 +171,9 @@ class World:
         sun = self._light(solid)
         parts = [self._faces(name, solid, sun) for name in _AHEAD]
         parts += [self._part_faces(*part, sun) for part in self._parts]
-        top = len(self._kinds) * self._size()
+        pictures = self._plant_pictures()
         for x, y, z, picture in self._plants:
+            top = pictures[id(picture)][1]
             tall, wide = picture.shape[:2]
             high = tall / self._size()
             uv = [[(0, top), (wide, top), (wide, top + tall), (0, top + tall)]] * 2
@@ -166,7 +183,6 @@ class World:
                 for a, b in ((low, end), (end, low))
             ]
             parts.append(Quads(np.array(corners) + np.array([x, y, z]), uv, np.full((2, 4), 0.95)))
-            top += tall
         return join_quads(parts)
 
     def _hides(self) -> NDArray[np.bool_]:

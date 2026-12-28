@@ -132,6 +132,8 @@ def test_mistakes_are_named():
         world.kind("stone", plain("#ffffff"))
     with pytest.raises(ValueError, match="one size"):
         world.kind("fine", plain("#ffffff", 32))
+    with pytest.raises(ValueError, match="not square"):
+        worlds.World(2, 2, 2).kind("board", dwp.blank(16, 8, "#ffffff"))
     empty = worlds.World(2, 2, 2)
     assert len(empty.quads()) == 0
     assert worlds.view(empty, 8, 8, target=(0, 0, 0)).shape == (8, 8, 4)
@@ -144,6 +146,8 @@ def test_plants_and_parts_show_their_picture():
     world.plant(flower, 2, 2)
     drawn = worlds.view(world, 60, 60, target=(2.5, 1.5, 2.5), across=6, tilt=5)
     assert ((drawn[..., 0] > 200) & (drawn[..., 1] < 40)).sum() > 20
+    world.plant(flower, 1, 1)
+    assert world.texture().shape == (2 * 16 + 16, 48, 4)  # one picture for both flowers
     half = small()
     half.part("stone", (1, 0, 1), (1, 0.5, 1))
     corners = half.quads().corners
