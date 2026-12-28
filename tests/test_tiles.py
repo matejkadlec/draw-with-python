@@ -91,6 +91,18 @@ def test_parts_that_do_not_fit_are_refused(draw, options):
         draw(**options)
 
 
+def test_too_small_for_any_plate():
+    with pytest.raises(ValueError, match="no number do"):
+        tiles.metal(size=4)
+
+
+@pytest.mark.parametrize("draw", [tiles.stone, tiles.cobble, tiles.leaves])
+def test_no_specks_are_left(draw):
+    for seed in range(20):
+        drawn = draw(seed=seed)
+        assert np.array_equal(dwp.drop_specks(drawn, seamless=True), drawn)
+
+
 @pytest.mark.parametrize("boards", [1, 2, 4, 8])
 def test_planks_with_other_numbers_of_boards(boards):
     assert dwp.check(tiles.planks(seed=2, boards=boards), 16) == []

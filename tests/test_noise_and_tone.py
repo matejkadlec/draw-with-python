@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 import dwp
+from dwp import fields
 
 
 def test_chance_is_the_same_everywhere():
@@ -97,3 +98,17 @@ def test_reference_pictures(picture):
     ]
     rows.append(dwp.colorize(bands, dwp.ramps.ICE, dither=1))
     picture(np.concatenate(rows), "core-ramps")
+
+
+@pytest.mark.parametrize("size", [(3, 9), 2.5, 12])
+@pytest.mark.parametrize("seamless", [True, False])
+def test_cells_miss_no_center(size, seamless, monkeypatch):
+    """Looking only at the centres around a block gives the same as looking at all of them."""
+    quick = dwp.cells(40, 36, size, seed=3, jitter=1, seamless=seamless)
+    everything = fields._nearest_cells
+    monkeypatch.setattr(
+        fields, "_nearest_cells", lambda pixels, centers, reach: everything(pixels, centers, 1e9)
+    )
+    slow = dwp.cells(40, 36, size, seed=3, jitter=1, seamless=seamless)
+    assert np.array_equal(quick.index, slow.index)
+    assert np.allclose(quick.edge, slow.edge)

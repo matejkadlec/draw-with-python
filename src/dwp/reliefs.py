@@ -34,7 +34,7 @@ def relief(
     it from ``angle`` (135 is the upper left), on top of the tones that were painted. A pixel belongs to the shape
     when at least the share ``cover`` of it is covered.
     """
-    canvas = Canvas(width, height, detail)
+    canvas = Canvas(width, height, detail=detail)
     draw(canvas)
     tones, covered = canvas.average()
     solid = covered >= cover

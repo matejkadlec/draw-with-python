@@ -27,13 +27,19 @@ def _files(paths: Sequence[Path]) -> list[Path]:
     found: list[Path] = []
     for path in paths:
         if path.is_dir():
-            found += sorted(path.glob("*.png"))
-        elif any(sign in path.name for sign in "*?[") and not path.exists():
-            found += sorted(path.parent.glob(path.name))
+            here = path.glob("*.png")
+        elif any(sign in str(path) for sign in "*?[") and not path.exists():
+            if path.parent.is_dir():
+                here = path.parent.glob(path.name)
+            else:
+                here = Path(path.anchor).glob(str(path.relative_to(path.anchor)))
+            here = (match for match in here if match.is_file())
         else:
-            found.append(path)
-    if not found:
-        raise FileNotFoundError(f"no pictures in {', '.join(str(path) for path in paths)}")
+            here = [path]
+        pictures = sorted(here)
+        if not pictures:
+            raise FileNotFoundError(f"no pictures in {path}")
+        found += pictures
     return found
 
 

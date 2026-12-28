@@ -106,7 +106,11 @@ def test_commands_know_patterns(stone, tmp_path, capsys):
     dwp.save(stone, tmp_path / "b.png")
     assert main(["check", str(tmp_path / "*.png")]) == 0
     assert capsys.readouterr().out.count("fine") == 2
-    assert main(["check", str(tmp_path / "x*.png")]) == 2
+    (tmp_path / "in").mkdir()
+    assert main(["check", str(tmp_path / "*")]) == 0
+    assert main(["check", str(tmp_path.parent / "*" / "a.png")]) == 0
+    assert "a.png: fine" in capsys.readouterr().out
+    assert main(["check", str(tmp_path / "a.png"), str(tmp_path / "x*.png")]) == 2
     assert "no pictures in" in capsys.readouterr().err
 
 

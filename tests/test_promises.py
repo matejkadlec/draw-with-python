@@ -63,7 +63,7 @@ def public_functions():
 @pytest.mark.parametrize(("name", "function"), list(public_functions()))
 def test_seeds_and_switches_are_given_by_name(name, function):
     for parameter in inspect.signature(function).parameters.values():
-        if parameter.name == "seed" or isinstance(parameter.default, bool):
+        if parameter.name in {"seed", "steps", "detail"} or isinstance(parameter.default, bool):
             assert parameter.kind is parameter.KEYWORD_ONLY, parameter.name
 
 

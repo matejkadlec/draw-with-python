@@ -5,6 +5,7 @@ OKLab is a colour space in which equal steps look about equal. Ramps are built i
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +24,7 @@ def rgb(color: Color) -> tuple[int, int, int]:
     """Read a colour as three numbers from 0 to 255."""
     if isinstance(color, str):
         digits = color.removeprefix("#")
-        if len(digits) != 6:
+        if not re.fullmatch("[0-9a-fA-F]{6}", digits):
             raise ValueError(f"{color!r} is not a colour like '#8dcfec'")
         return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
     red, green, blue = (int(part) for part in color)
@@ -136,7 +137,7 @@ def find_palette(picture: NDArray[np.uint8], count: int, *, seed: int = 0) -> Ra
     if len(seen) <= count:
         return seen[np.argsort(to_oklab(seen)[:, 0], kind="stable")]
     lab, weight = to_oklab(seen), amount.astype(float)
-    random = np.random.default_rng(seed)
+    random = np.random.default_rng(int(seed) % 2**32)
     centers = lab[[int(random.choice(len(lab), p=weight / weight.sum()))]]
     nearest = ((lab - centers[0]) ** 2).sum(-1)
     while len(centers) < count:  # start far apart: a colour is the likelier the worse it is covered so far

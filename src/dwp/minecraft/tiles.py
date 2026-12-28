@@ -41,7 +41,7 @@ def _parts(size: int, count: int, what: str, least: int) -> int:
         fits = [
             str(number) for number in range(1, size + 1) if size % number == 0 and size // number >= least
         ]
-        raise ValueError(f"{count} {what} don't fit into {size} pixels; {', '.join(fits)} do")
+        raise ValueError(f"{count} {what} don't fit into {size} pixels; {', '.join(fits) or 'no number'} do")
     return size // count
 
 

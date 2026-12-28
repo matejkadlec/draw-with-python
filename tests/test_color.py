@@ -11,6 +11,8 @@ def test_reading_colors():
         dwp.rgb("#fff")
     with pytest.raises(ValueError, match="from 0 to 255"):
         dwp.rgb((300, -4, 0))
+    with pytest.raises(ValueError, match="is not a colour like"):
+        dwp.rgb("#zz1122")
 
 
 def test_oklab_there_and_back():

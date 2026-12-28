@@ -123,18 +123,37 @@ def cells(
         shifts = [(i * width, j * height) for j in (-1, 0, 1) for i in (-1, 0, 1)]
         centers = np.concatenate([centers + shift for shift in shifts])
         index = np.tile(index, 9)
-    y, x = np.mgrid[0:height, 0:width] + 0.5
-    pixels = np.stack([x.ravel(), y.ravel()], -1)
-    owner, edge = np.zeros(len(pixels), np.int64), np.zeros(len(pixels))
-    for start in range(0, len(pixels), 1024):  # in parts, or large areas would need gigabytes
-        part = slice(start, start + 1024)
-        distance = ((pixels[part, None] - centers) ** 2).sum(-1)
-        nearest = distance.argmin(1)
-        # the border between two cells runs halfway between their centres
-        apart = np.sqrt(((centers - centers[nearest][:, None]) ** 2).sum(-1))
-        away = (distance - distance.min(1)[:, None]) / np.maximum(2 * apart, 1e-9)
-        owner[part] = index[nearest]
-        edge[part] = np.where(apart > 1e-9, away, np.inf).min(1)
+    owner, edge = np.zeros((height, width), np.int64), np.zeros((height, width))
+    for top in range(0, height, _BLOCK):
+        for left in range(0, width, _BLOCK):
+            block = slice(top, top + _BLOCK), slice(left, left + _BLOCK)
+            y, x = np.mgrid[0:height, 0:width][:, *block] + 0.5
+            nearest, border = _nearest_cells(np.stack([x, y], -1), centers, 2 * max(across, down))
+            owner[block], edge[block] = index[nearest], border
     if len(centers) == 1:
         edge[:] = max(width, height)
-    return Cells(owner.reshape(height, width), edge.reshape(height, width))
+    return Cells(owner, edge)
+
+
+_BLOCK = 32
+"""Cells are looked up in blocks this wide, each with the centres around it only. All at once takes gigabytes."""
+
+
+def _nearest_cells(pixels: Field, centers: Field, reach: float) -> tuple[NDArray[np.intp], Field]:
+    """For a block of pixels: which centre is closest, and how far the border of its cell is."""
+    low, high = pixels.min((0, 1)), pixels.max((0, 1))
+    outside = np.hypot(*np.maximum(np.maximum(low - centers, centers - high), 0).T)
+    while True:
+        around = np.flatnonzero(outside <= reach)
+        if len(around) > 0:
+            near = centers[around]
+            distance = ((pixels[:, :, None] - near) ** 2).sum(-1)
+            nearest, closest = distance.argmin(-1), distance.min(-1)
+            # the border between two cells runs halfway between their centres
+            apart = np.sqrt(((near - near[nearest][:, :, None]) ** 2).sum(-1))
+            away = (distance - closest[..., None]) / np.maximum(2 * apart, 1e-9)
+            edge = np.where(apart > 1e-9, away, np.inf).min(-1)
+            # the border to a centre out of reach is at least this far, so nothing was missed
+            if len(around) == len(centers) or (edge <= (reach - np.sqrt(closest)) / 2).all():
+                return around[nearest], edge
+        reach *= 1.6

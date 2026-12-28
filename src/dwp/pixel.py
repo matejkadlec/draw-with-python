@@ -130,13 +130,22 @@ def drop_specks(picture: Picture, smallest: int = 2, *, seamless: bool = False) 
 
     For a tile say ``seamless=True``: then a patch goes on across the edge, and the edge keeps joining.
     """
-    height, width = picture.shape[:2]
     result = picture.copy()
+    for _ in range(8):  # small patches beside each other can leave a small one behind
+        if not _fill_specks(result, smallest, seamless):
+            break
+    return result
+
+
+def _fill_specks(picture: Picture, smallest: int, seamless: bool) -> bool:
+    """Fill the small patches of the given picture itself. Says whether it changed."""
+    height, width = picture.shape[:2]
+    changed = False
     label = _patches(picture, seamless).ravel()
     order = np.argsort(label, kind="stable")
     starts = np.flatnonzero(np.diff(label[order], prepend=-1))
     for places in np.split(order, starts[1:]):
-        if len(places) >= smallest or result[places[0] // width, places[0] % width, 3] == 0:
+        if len(places) >= smallest or picture[places[0] // width, places[0] % width, 3] == 0:
             continue
         own = {(int(place) // width, int(place) % width) for place in places}
         beside = set()
@@ -147,10 +156,11 @@ def drop_specks(picture: Picture, smallest: int = 2, *, seamless: bool = False) 
                     place = (place[0] % height, place[1] % width)
                 if 0 <= place[0] < height and 0 <= place[1] < width and place not in own:
                     beside.add(place)
-        options = {tuple(result[place][:3].tolist()) for place in beside if result[place][3] > 0}
+        options = {tuple(picture[place][:3].tolist()) for place in beside if picture[place][3] > 0}
         if options:
             colors = np.array(sorted(options), np.uint8)
             rows, columns = zip(*own, strict=True)
-            speck = to_oklab(result[rows[0], columns[0], :3])
-            result[rows, columns, :3] = colors[((to_oklab(colors) - speck) ** 2).sum(-1).argmin()]
-    return result
+            speck = to_oklab(picture[rows[0], columns[0], :3])
+            picture[rows, columns, :3] = colors[((to_oklab(colors) - speck) ** 2).sum(-1).argmin()]
+            changed = True
+    return changed

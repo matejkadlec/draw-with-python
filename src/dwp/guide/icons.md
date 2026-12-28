@@ -17,6 +17,11 @@ An `edge` or an outline takes one more pixel around the shape, so leave that pix
 **Spells and effects** fill their slot: a painted ground, then reliefs over it.
 
 ```python
+import dwp
+from dwp import Along, ramps
+from dwp.minecraft import icons
+
+
 def spear(c):
     c.line([(5, 18), (15, 6)], 2.4, Along((5, 18), (15, 6), [0.4, 0.8]))
     c.polygon([(18.5, 2.5), (17.5, 9), (12, 4)], Along((13, 3), (18, 8), [1, 0.6]))

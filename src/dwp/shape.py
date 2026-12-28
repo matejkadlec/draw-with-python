@@ -42,7 +42,7 @@ def smooth(points: Points, *, closed: bool = False, steps: int = 12) -> list[Poi
     return result
 
 
-def bezier(start: Point, pull_start: Point, pull_end: Point, end: Point, steps: int = 16) -> list[Point]:
+def bezier(start: Point, pull_start: Point, pull_end: Point, end: Point, *, steps: int = 16) -> list[Point]:
     """A Bezier curve: it leaves ``start`` toward ``pull_start`` and reaches ``end`` coming from ``pull_end``."""
     t = np.linspace(0, 1, steps + 1)[:, None]
     corners = np.array([start, pull_start, pull_end, end], float)
@@ -56,7 +56,7 @@ def bezier(start: Point, pull_start: Point, pull_end: Point, end: Point, steps: 
 
 
 def arc(
-    x: float, y: float, radius: float, start: float = 0, end: float = 360, steps: int = 48
+    x: float, y: float, radius: float, start: float = 0, end: float = 360, *, steps: int = 48
 ) -> list[Point]:
     """A part of a circle, in degrees: 0 is to the right, 90 is above."""
     angles = np.radians(np.linspace(start, end, steps + 1))
@@ -88,7 +88,7 @@ Tone = float | Along | Around
 class Canvas:
     """Holds what the shapes painted: a tone and whether anything is there, ``detail`` times finer than the picture."""
 
-    def __init__(self, width: int, height: int, detail: int = 8) -> None:
+    def __init__(self, width: int, height: int, *, detail: int = 8) -> None:
         self.width, self.height, self.detail = width, height, detail
         self.tones = np.zeros((height * detail, width * detail))
         self.covered = np.zeros((height * detail, width * detail), bool)

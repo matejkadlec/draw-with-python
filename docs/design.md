@@ -147,7 +147,7 @@ palette per project, no pure black, clumps of at least a few pixels, light from 
 
 The numbers are those of the GitHub issues. Sizes are rough; an L issue is split before it starts.
 
-**v0.1: 2D and Minecraft textures.** After it, Realmforge's RLM-701 and the five tickets behind it can start.
+**v0.1: 2D and Minecraft textures.** After it, a project can draw its textures with the library.
 
 | # | Issue | Size | After | Done when |
 | --- | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ Issues 3, 4 and 5 can run side by side, then 6, then 7.
 | R1 | RLM-701 (exists): connect the library, `rf art draw`, ADR, docs | v0.1.0 |
 | R2 | New: Realmforge's own drawings move to `art/draw/` on the library, with their pictures unchanged within tolerance | v0.2 and v0.3 |
 
-Later, when wanted: a release on PyPI (needs Matěj's PyPI account).
+Later, when wanted: a release on PyPI (needs an account there).
 
 ## 10. Risks
 
