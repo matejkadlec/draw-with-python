@@ -24,6 +24,10 @@ dependencies = [
     "pillow>=11",
 ]
 
+[project.optional-dependencies]
+# Compiled drawing loops for large scenes. Everything works without it, only slower.
+fast = ["numba>=0.63"]
+
 [project.scripts]
 dwp = "dwp.__main__:main"
 

@@ -38,7 +38,7 @@ Consequences:
 | Question | Result |
 | --- | --- |
 | Can the renderer live without C? (a block landscape: 83,808 quads at 2880 × 1620) | C 0.27 s; numba 0.30 s after a 1.5 s first compile; plain numpy 9.6 s. numba matches C on all but 0.01 % of pixels, numpy on all but 0.13 % |
-| Do numba, numpy, Pillow have builds for 3.14 on Windows and Linux? | Yes (numba 0.68.1, numpy 2.5.5, Pillow 13.0). CI runs numpy and Pillow on both systems; numba follows with issue 8 |
+| Do numba, numpy, Pillow have builds for 3.14 on Windows and Linux? | Yes (numba 0.68.1, numpy 2.5.5, Pillow 13.0). CI runs all three on both systems |
 | Can reliefs be drawn without cairo? | Yes. A 110-line stand-in on Pillow drew the seven Arms icons; 4.7 % of pixels differ (edge pixels), by eye they are the same icons. 0.10 s for seven icons |
 | Is OpenCV needed? | No. It is used for 9 simple operations (resize, dilate, erode, blur, distance, k-means); numpy and Pillow cover them |
 
@@ -48,8 +48,9 @@ Consequences:
 2. **Vector shapes are filled by our own few lines of numpy** at a multiple of the size and averaged down: exact, and
    the same everywhere. Pillow's polygons, tried first, come out half a fine pixel too large on every side.
 3. **3D rendering has two paths with the same result:** a short numpy renderer that works everywhere, and a numba
-   one that is chosen by itself when numba is installed (`draw-with-python[fast]`, an extra that comes with issue 8). Small things (a mob, an item
-   model) are quick on numpy; big scenes want numba.
+   one that is chosen by itself when numba is installed (`draw-with-python[fast]`). Small things (a mob, an item
+   model) are quick on numpy; big scenes want numba. Measured for 102,000 faces at 2880 × 1620: numpy 6.8 s, numba
+   0.7 s for the finished picture, no pixel different.
 4. **Everything is a plain numpy array:** an RGBA picture (`uint8`, height × width × 4), a height map or a tone map
    (`float`). Functions take arrays and return arrays, so an agent can drop to numpy at any point.
 5. **Paint in tones, then colour.** A painter writes a tone map (a position on a ramp from dark to light); a ramp
@@ -80,7 +81,8 @@ draw-with-python/
     sheets.py     review sheets, before/after, galleries
     compare.py    telling whether two pictures are the same to the eye
     checks.py     size, hard alpha, palette, colour count, darkest colour, seams
-    render/       quads, camera, numpy and numba renderers, light, depth
+    scene.py      faces in space with their texture, a camera, light
+    _raster.py    draws them, in numpy; _raster_fast.py does the same with numba
     text/         our own block letters, 3D extrusion (logos)
     minecraft/
       tiles.py    block and material tiles: stone, bricks, planks, dirt, grass, leaves, ore, moss, cracks
@@ -137,8 +139,8 @@ palette per project, no pure black, clumps of at least a few pixels, light from 
 | `kit.py`, `spells.py`, `icons.py` | `reliefs`, `shape`, `pixel`, `minecraft.icons` |
 | `book2.py`, `sheet.py`, `dragon.py` (generic parts) | `minecraft.gui` |
 | `stone.py` | `fields`, `tone`, `minecraft.tiles`, `minecraft.entity` |
-| `geo.py`, `rast.c` | `render` |
-| `world.py`, `bg.py`, `bg2.py` | `minecraft.world`, `render` |
+| `geo.py`, `rast.c` | `scene`, `minecraft.entity` |
+| `world.py`, `bg.py`, `bg2.py` | `minecraft.world`, `scene` |
 | `letters.py`, `fonts.py` | `text` |
 | `check.py`, `sheet_*.py`, `show.py` | `checks`, `sheets` |
 | `logo*.py`, `icon.py`, `sentinel.py`, `chanter.py`, `astone.py`, scene parts of `bg.py` | stay Realmforge's (R2) |
@@ -165,7 +167,7 @@ Issues 3, 4 and 5 can run side by side, then 6, then 7.
 
 | # | Issue | Size | After | Done when |
 | --- | --- | --- | --- | --- |
-| 8 | `render`: numpy and numba renderers with matching pictures, extra `fast` | M | 2 | the two differ on under 0.5 % of pixels; a 100,000-quad scene takes under 1 s with numba |
+| 8 | `scene`: numpy and numba renderers with matching pictures, extra `fast` | M | 2 | the two differ on under 0.5 % of pixels; a 100,000-quad scene takes under 1 s with numba |
 | 9 | `minecraft.entity`: boxes, UV packing, Bedrock geometry, face painters, baked shade, checks, turntable sheets | L | 5, 8 | a neutral sample golem: texture, `geo.json`, review sheet; a round trip of a `geo.json` keeps bones and pivots |
 
 **v0.3: scenes and letters.**

@@ -35,6 +35,12 @@ jobs:
           uv sync --locked
           uv run --no-sync pytest
 
+      # numba draws large scenes; the library has to work without it too, so that comes first
+      - name: Tests, with the fast extra
+        run: |
+          uv sync --locked --all-extras
+          uv run --no-sync pytest
+
       - name: Lint and format
         run: |
           uv run --no-sync ruff check

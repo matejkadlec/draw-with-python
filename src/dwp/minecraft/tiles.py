@@ -17,6 +17,7 @@ from dwp.color import Color, Ramp, rgb
 from dwp.fields import Field, cells, chance, noise
 from dwp.image import Picture
 from dwp.pixel import drop_specks
+from dwp.scene import Quads, Scene
 from dwp.tone import colorize, light, spread
 
 
@@ -325,6 +326,29 @@ def with_cracks(tile: Picture, *, seed: int = 0, count: int = 2, color: Color | 
     else:
         picture[line] = (*rgb(color), 255)
     return picture
+
+
+def as_block(
+    top: Picture, side: Picture | None = None, front: Picture | None = None, *, size: int = 96
+) -> Picture:
+    """The tiles on a block, seen from above at a corner: its front to the left, its side to the right.
+
+    Without a ``side`` all faces show ``top``, without a ``front`` it shows ``side``. For looking at tiles, not a texture.
+    """
+    side = top if side is None else side
+    front = side if front is None else front
+    scene = Scene(size, size, scale=size / 1.62, turn=45, tilt=30)
+    a, b = -0.5, 0.5
+    faces = (
+        (top, 1.0, [(a, b, a), (b, b, a), (b, b, b), (a, b, b)]),
+        (front, 0.8, [(a, b, b), (b, b, b), (b, a, b), (a, a, b)]),
+        (side, 0.62, [(b, b, b), (b, b, a), (b, a, a), (b, a, b)]),
+    )
+    for picture, brightness, corners in faces:
+        height, width = picture.shape[:2]
+        uv = [[(0, 0), (width, 0), (width, height), (0, height)]]
+        scene.add(Quads([corners], uv, np.full((1, 4), brightness)), picture)
+    return scene.picture()
 
 
 def variants(draw: Callable[..., Picture], seeds: Iterable[int], **options: object) -> list[Picture]:

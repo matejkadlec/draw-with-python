@@ -22,6 +22,7 @@ from dwp.fields import Cells, cells, chance, grain, noise, noise_at
 from dwp.image import Picture, blank, crop, load, paste, save, scale, shrink, tile, trim
 from dwp.pixel import depth_inside, drop_specks, flip, mirror, outline, recolor, sprite
 from dwp.reliefs import relief
+from dwp.scene import Quads, Scene, join_quads
 from dwp.shape import Along, Around, Canvas, arc, bezier, smooth
 from dwp.sheets import before_after, label, sheet
 from dwp.tone import colorize, hollows, light, spread
@@ -35,6 +36,8 @@ __all__ = [
     "Cells",
     "Palette",
     "Picture",
+    "Quads",
+    "Scene",
     "arc",
     "before_after",
     "bezier",
@@ -53,6 +56,7 @@ __all__ = [
     "from_oklab",
     "grain",
     "hollows",
+    "join_quads",
     "label",
     "light",
     "load",
