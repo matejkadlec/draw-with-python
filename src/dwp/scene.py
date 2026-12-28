@@ -107,6 +107,10 @@ class Scene:
         detail: int = 3,
         fast: bool | None = None,
     ) -> None:
+        if not np.isfinite([*target, scale, turn, tilt, 1 if distance is None else distance]).all():
+            raise ValueError(
+                "the camera needs finite numbers; leave distance out for a view without perspective"
+            )
         if distance is not None and not distance > 0:
             raise ValueError("the camera needs a distance above 0")
         if min(width, height, detail) < 1 or not scale > 0:

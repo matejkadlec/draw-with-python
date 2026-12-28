@@ -49,8 +49,8 @@ Consequences:
    the same everywhere. Pillow's polygons, tried first, come out half a fine pixel too large on every side.
 3. **3D rendering has two paths with the same result:** a short numpy renderer that works everywhere, and a numba
    one that is chosen by itself when numba is installed (`draw-with-python[fast]`). Small things (a mob, an item
-   model) are quick on numpy; big scenes want numba. Measured for 102,000 faces at 2880 × 1620: numpy 6.8 s, numba
-   0.7 s for the finished picture, no pixel different.
+   model) are quick on numpy; big scenes want numba. Measured for 102,000 faces at 2880 × 1620: numpy 7 to 10 s,
+   numba 0.7 to 1.4 s for the finished picture, depending on the scene, and no pixel different.
 4. **Everything is a plain numpy array:** an RGBA picture (`uint8`, height × width × 4), a height map or a tone map
    (`float`). Functions take arrays and return arrays, so an agent can drop to numpy at any point.
 5. **Paint in tones, then colour.** A painter writes a tone map (a position on a ramp from dark to light); a ramp

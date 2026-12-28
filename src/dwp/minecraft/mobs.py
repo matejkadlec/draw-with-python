@@ -181,7 +181,11 @@ class Model:
 
     def quads(self, pose: Pose | None = None) -> Quads:
         """The model for a ``Scene``, with its texture's pixels as units."""
-        sides = [side for side in self.sides(pose) if side.box.uv is not None]
+        if any(box.uv is None for box in self.boxes):
+            raise ValueError(
+                "some boxes have no place on the texture yet: call pack() or skins.paint() first"
+            )
+        sides = list(self.sides(pose))
         if not sides:
             return Quads()
         return Quads(np.array([side.corners for side in sides]), np.array([side.uv for side in sides]))
@@ -416,7 +420,7 @@ def view(
     """
     quads = model.quads(pose)
     if len(quads) == 0:
-        raise ValueError("the model has no boxes with a place on the texture")
+        raise ValueError("the model has no boxes")
     _expect_size(model, texture)
     points = quads.corners.reshape(-1, 3)
     low, high = float(points[:, 1].min()), float(points[:, 1].max())

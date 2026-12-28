@@ -172,6 +172,32 @@ def test_alpha_decides_between_hole_and_solid(fast):
         assert scene.picture()[..., 3].any() == there
 
 
+@pytest.mark.parametrize("scale", [1, 48])
+def test_a_thin_layer_in_front_is_seen(fast, scale):
+    scene = dwp.Scene(48, 48, scale=scale, turn=20, tilt=10, fast=fast)
+    scene.add(upright(40 / scale), dwp.blank(2, 2, "#0000ff"))
+    scene.add(upright(40 / scale, 0.05 / scale), dwp.blank(2, 2, "#ff0000"))
+    assert scene.picture()[24, 24].tolist() == [255, 0, 0, 255]
+
+
+def test_a_turned_face_crosses_a_flat_one_where_it_does_in_space(fast):
+    scene = dwp.Scene(120, 40, scale=3, distance=16, fast=fast)
+    scene.add(upright(40, z=3), dwp.blank(2, 2, "#0000ff"))
+    scene.add(upright(24).moved(turn=60), dwp.blank(2, 2, "#ff0000"))
+    crossing, _ = scene.place(-3 / np.tan(np.radians(60)), 0, 3)
+    row = scene.picture()[20]
+    assert row[round(crossing) - 3, :3].tolist() == [255, 0, 0]
+    assert row[round(crossing) + 3, :3].tolist() == [0, 0, 255]
+
+
+def test_the_border_of_a_face_does_not_show_what_lies_beside_it_in_the_texture(fast):
+    sheet = dwp.blank(10, 10, "#ff0000")
+    sheet[1:-1, 1:-1] = dwp.blank(8, 8, "#0000ff")
+    scene = dwp.Scene(9, 9, detail=1, fast=fast)  # so the edges run through the middles of pixels
+    scene.add(dwp.Quads(upright(8).corners, [[(1, 1), (9, 1), (9, 9), (1, 9)]]), sheet)
+    assert (scene.picture() == (0, 0, 255, 255)).all()
+
+
 def test_target_and_place():
     for camera in ({}, {"turn": 40, "tilt": 25}, {"turn": 40, "tilt": 25, "distance": 30}):
         scene = dwp.Scene(60, 40, target=(5, -3, 7), scale=2, **camera)
@@ -270,6 +296,9 @@ def test_wrong_shapes_are_named():
         dwp.Scene(4, 4, distance=0)
     with pytest.raises(ValueError, match="above 0"):
         dwp.Scene(4, 4, detail=0)
+    for camera in ({"distance": np.inf}, {"scale": np.inf}, {"turn": np.nan}, {"target": (0, np.nan, 0)}):
+        with pytest.raises(ValueError, match="finite"):
+            dwp.Scene(4, 4, **camera)
     with pytest.raises(ValueError, match="uv holds numbers that are not finite"):
         dwp.Quads(upright().corners, np.full((1, 4, 2), np.nan))
     for texture in (np.zeros((2, 2, 3), np.uint8), np.zeros((2, 2, 4)), np.zeros((0, 2, 4), np.uint8)):
