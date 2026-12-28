@@ -3,22 +3,87 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 import dwp
+
+
+def _size(text: str) -> tuple[int, int]:
+    width, _, height = text.partition("x")
+    try:
+        return int(width), int(height or width)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a size like 16 or 64x32") from None
+
+
+def _files(paths: Sequence[Path]) -> list[Path]:
+    """The given pictures, and those inside given folders."""
+    found: list[Path] = []
+    for path in paths:
+        found += sorted(path.glob("*.png")) if path.is_dir() else [path]
+    if not found:
+        raise FileNotFoundError("no pictures there")
+    return found
+
+
+def _sheet(options: argparse.Namespace) -> int:
+    files = _files(options.pictures)
+    pictures = [dwp.load(path) for path in files]
+    if options.before:
+        if len(pictures) != 1:
+            raise ValueError("--before takes one picture to compare it with")
+        dwp.before_after(dwp.load(options.before), pictures[0], options.out, options.large)
+    else:
+        dwp.sheet(pictures, options.out, [path.stem for path in files], options.tiled, options.large)
+    print(options.out)
+    return 0
+
+
+def _check(options: argparse.Namespace) -> int:
+    wrong = 0
+    for path in _files(options.pictures):
+        problems = dwp.check(dwp.load(path), options.size, options.palette, options.most_colors, options.tile)
+        wrong += bool(problems)
+        print(f"{path}: {'; '.join(problems) if problems else 'fine'}")
+    return 1 if wrong else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dwp", description="Draw pixel art in code.")
     parser.add_argument("--version", action="version", version=f"draw-with-python {dwp.__version__}")
+    commands = parser.add_subparsers(title="commands")
+
+    sheet = commands.add_parser("sheet", help="show pictures large and at their real size in one picture")
+    sheet.add_argument("pictures", nargs="+", type=Path, help="PNG files, or folders with them")
+    sheet.add_argument("-o", "--out", type=Path, default=Path("out/sheet.png"), help="where to write it")
+    sheet.add_argument("--before", type=Path, help="the earlier version, to show what changed")
+    sheet.add_argument("--tiled", action=argparse.BooleanOptionalAction, help="show as a wall, or don't")
+    sheet.add_argument("--large", type=int, default=240, help="about how wide the enlarged picture gets")
+    sheet.set_defaults(run=_sheet)
+
+    check = commands.add_parser("check", help="find wrong sizes, soft edges, strange colours and seams")
+    check.add_argument("pictures", nargs="+", type=Path, help="PNG files, or folders with them")
+    check.add_argument("--size", type=_size, help="the size it has to have, 16 or 64x32")
+    check.add_argument("--palette", type=Path, help="a GIMP palette (.gpl) whose colours are allowed")
+    check.add_argument("--most-colors", type=int, help="how many colours are allowed")
+    check.add_argument("--tile", action="store_true", help="it has to join itself on every side")
+    check.set_defaults(run=_check)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    parser.parse_args(argv)
-    parser.print_help()
-    return 0
+    options = parser.parse_args(argv)
+    if not hasattr(options, "run"):
+        parser.print_help()
+        return 0
+    try:
+        return options.run(options)
+    except (OSError, ValueError) as problem:
+        print(f"dwp: {problem}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

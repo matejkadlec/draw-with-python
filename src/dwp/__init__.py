@@ -3,6 +3,7 @@
 from importlib.metadata import version
 
 from dwp import ramps
+from dwp.check import check, seam
 from dwp.color import (
     Palette,
     dither_pattern,
@@ -22,6 +23,7 @@ from dwp.noise import Cells, cells, chance, grain, noise, noise_at
 from dwp.pixel import depth_inside, drop_specks, flip, mirror, outline, recolor, sprite
 from dwp.relief import relief
 from dwp.shape import Along, Around, Canvas, arc, bezier, smooth
+from dwp.sheet import before_after, label, sheet
 from dwp.tone import colorize, hollows, light, spread
 
 __version__ = version("draw-with-python")
@@ -34,11 +36,13 @@ __all__ = [
     "Palette",
     "Picture",
     "arc",
+    "before_after",
     "bezier",
     "blank",
     "cells",
     "chance",
     "changed",
+    "check",
     "colorize",
     "crop",
     "depth_inside",
@@ -49,6 +53,7 @@ __all__ = [
     "from_oklab",
     "grain",
     "hollows",
+    "label",
     "light",
     "load",
     "mirror",
@@ -66,6 +71,8 @@ __all__ = [
     "same",
     "save",
     "scale",
+    "seam",
+    "sheet",
     "shrink",
     "smooth",
     "snap",
