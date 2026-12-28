@@ -35,6 +35,8 @@ _CORNERS = {  # clockwise from outside, from the upper left of the texture on
     "right": ((1, 1, 1), (1, 1, 0), (1, 0, 0), (1, 0, 1)),
     "left": ((0, 1, 0), (0, 1, 1), (0, 0, 1), (0, 0, 0)),
 }
+_COLUMN = {"top": 0, "bottom": 2}
+"""Where the tile of a face stands in the texture, 1 for the sides."""
 _BRIGHT = {"top": 1.0, "bottom": 0.5, "front": 0.8, "back": 0.8, "right": 0.62, "left": 0.62}
 """The game shows the faces of a block by where they look."""
 _OPEN = np.array([0.5, 0.68, 0.84, 1.0])
@@ -100,16 +102,26 @@ class World:
         self.blocks[low[0] : high[0], low[1] : high[1], low[2] : high[2]] = self.number(name) if name else 0
 
     def ground(self, x: int, z: int) -> int:
-        """The first free place above everything in a column."""
+        """The first free place above everything in a column, trees and water included."""
+        width, _, depth = self.blocks.shape
+        if not (0 <= x < width and 0 <= z < depth):
+            raise ValueError(f"{x}, {z} lies outside the world, which is {width} wide and {depth} deep")
         filled = np.flatnonzero(self.blocks[x, :, z])
         return int(filled[-1]) + 1 if len(filled) else 0
 
     def land(self, heights: NDArray, top: str, below: str, deep: str, *, soil: int = 3) -> None:
-        """Ground from a map of heights, [z, x] like a picture seen from above: one ``top``, ``soil`` blocks ``below`` it."""
+        """Ground from a map of heights, [z, x] like a picture seen from above: one ``top``, ``soil`` blocks ``below`` it.
+
+        A height is the place of the ``top`` block, 0 at the lowest. Under 0 the column stays empty.
+        """
         width, height, depth = self.blocks.shape
         level = np.asarray(heights).round().astype(int).T
         if level.shape != (width, depth):
             raise ValueError(f"heights is {level.shape[::-1]}, the world is {(depth, width)} from above")
+        if level.size and level.max() >= height:
+            raise ValueError(
+                f"heights go up to {level.max()}, but the highest place of the world is {height - 1}"
+            )
         y = np.arange(height)[None, :, None]
         level = level[:, None, :]
         for name, where in (
@@ -127,20 +139,27 @@ class World:
         around = np.mgrid[-reach : reach + 1, -reach : reach + 1, -reach : reach + 1].reshape(3, -1).T
         rough = chance(*around.T, x, z, seed=seed)
         away = np.linalg.norm(around * (1, 1.25, 1), axis=1)
-        for place in around[away < reach + 0.75 * rough] + (x, foot + tall, z):
+        side = 2 * reach + 1
+        filled = np.pad((away < reach + 0.75 * rough).reshape(side, side, side), 1)
+        beside = sum(np.roll(filled, step, axis).astype(int) for axis in range(3) for step in (-1, 1))
+        filled |= beside >= 4  # no dark holes in the crown
+        for place in around[filled[1:-1, 1:-1, 1:-1].reshape(-1)] + (x, foot + tall, z):
             inside = ((place >= 0) & (place < self.blocks.shape)).all()
             if inside and self.blocks[tuple(place)] == 0:
                 self.blocks[tuple(place)] = self.number(crown)
 
     def plant(self, picture: Picture, x: int, z: int) -> None:
-        """A flower or grass: two crossed pictures on the ground of a column."""
+        """A flower or grass: two crossed pictures on the ground of a column, their pixels as large as those of the tiles."""
         self._plants.append((x, self.ground(x, z), z, picture))
 
     def part(self, name: str, start: Sequence[float], size: Sequence[float]) -> None:
         """A box of a kind that is smaller than a block or lies between places: a slab, a post, a lamp.
 
-        ``start`` is its corner with the smallest numbers, both in blocks. It shows that part of the tiles.
+        ``start`` is its corner with the smallest numbers, both in blocks. It shows that part of the tiles, and where it
+        reaches into the next block, they start anew.
         """
+        if min(size) <= 0:
+            raise ValueError(f"a part needs a size over 0 in every direction, not {tuple(size)}")
         self._parts.append((self.number(name), np.array(start, float), np.array(size, float)))
 
     def texture(self) -> Picture:
@@ -176,22 +195,30 @@ class World:
             top = pictures[id(picture)][1]
             tall, wide = picture.shape[:2]
             high = tall / self._size()
+            reach = 0.4 * wide / self._size()
             uv = [[(0, top), (wide, top), (wide, top + tall), (0, top + tall)]] * 2
-            low, end = 0.1, 0.9
+            low, end = 0.5 - reach, 0.5 + reach
             corners = [
                 [(low, high, a), (end, high, b), (end, 0, b), (low, 0, a)]
                 for a, b in ((low, end), (end, low))
             ]
-            parts.append(Quads(np.array(corners) + np.array([x, y, z]), uv, np.full((2, 4), 0.95)))
+            light = 0.95 * _seen(sun[x + 1, y + 1, z + 1])
+            parts.append(Quads(np.array(corners) + np.array([x, y, z]), uv, np.full((2, 4), light)))
         return join_quads(parts)
 
     def _hides(self) -> NDArray[np.bool_]:
         """Where a block hides what is behind it, with a border of air around the grid."""
         table = np.array([False, *(kind.hides for kind in self._kinds)])
+        wrong = np.argwhere((self.blocks < 0) | (self.blocks >= len(table)))
+        if len(wrong):
+            place = tuple(wrong[0].tolist())
+            raise ValueError(f"the number {self.blocks[place]} at {place} stands for no kind of block")
         return np.pad(table[self.blocks], 1)
 
     def _light(self, solid: NDArray[np.bool_]) -> NDArray[np.float32]:
         """How much daylight reaches a place: all of it under the open sky, less with every step under a roof."""
+        solid = solid.copy()
+        solid[:, 0] = True  # no light from under the world
         above = np.cumsum(solid[:, ::-1], 1)[:, ::-1]
         light = (above == 0).astype(np.float32)
         for _ in range(9):
@@ -203,22 +230,28 @@ class World:
         return light
 
     def _part_faces(self, kind: int, start: NDArray, size: NDArray, sun: NDArray[np.float32]) -> Quads:
-        tile_size = self._size()
-        place = np.clip(np.floor(start + size / 2).astype(int) + 1, 0, np.array(sun.shape) - 1)
-        light = 0.35 + 0.65 * float(sun[tuple(place)])
+        """The faces of a part, cut at the borders of blocks, so that each piece shows its place on the tile."""
+        end = start + size
+        first, last = np.floor(start + 1e-6).astype(int), np.ceil(end - 1e-6).astype(int)
+        # as bright as the brightest place it touches: a ledge reaches out of its wall
+        low = np.clip(first + 1, (0, 1, 0), np.array(sun.shape) - 1)
+        touched = [slice(a, max(b + 1, a + 1)) for a, b in zip(low, last, strict=True)]
+        light = _seen(float(sun[tuple(touched)].max()))
+        cells = np.stack(np.meshgrid(*map(np.arange, first, last), indexing="ij"), -1).reshape(-1, 3)
         found, uv, shade = [], [], []
-        for name, corners in _CORNERS.items():
-            corners = np.array(corners) * size
-            within = corners + start % 1
-            flat = {"top": (0, 2), "bottom": (0, 2), "left": (2, 1), "right": (2, 1)}.get(name, (0, 1))
-            on_tile = within[:, flat] * (1, 1 if flat[1] == 2 else -1) + (0, 0 if flat[1] == 2 else 1)
-            column = {"top": 0, "bottom": 2}.get(name, 1)
-            low = np.minimum(on_tile.min(0), 0)  # a part that reaches over the end of a block starts anew
-            on_tile = np.clip(on_tile - low, 0, 1)
-            found.append(corners + start)
-            uv.append((on_tile + np.array([column, kind - 1])) * tile_size)
-            shade.append(np.full(4, _BRIGHT[name] * light))
-        return Quads(np.array(found), np.array(uv), np.array(shade))
+        for name, ahead in _AHEAD.items():
+            axis = int(np.flatnonzero(ahead)[0])
+            outer = cells[cells[:, axis] == (last[axis] - 1 if ahead[axis] > 0 else first[axis])]
+            corners = np.array(_CORNERS[name])
+            low, high = np.maximum(outer, start), np.minimum(outer + 1, end)
+            places = np.where(corners[None] == 1, high[:, None], low[:, None])
+            within = places - outer[:, None]
+            right, down = corners[1] - corners[0], corners[3] - corners[0]
+            on_tile = np.stack([(within - corners[0]) @ right, (within - corners[0]) @ down], -1)
+            found.append(places)
+            uv.append((on_tile + np.array([_COLUMN.get(name, 1), kind - 1])) * self._size())
+            shade.append(np.full((len(outer), 4), _BRIGHT[name] * light))
+        return Quads(np.concatenate(found), np.concatenate(uv), np.concatenate(shade))
 
     def _faces(self, name: str, solid: NDArray[np.bool_], sun: NDArray[np.float32]) -> Quads:
         ahead = np.array(_AHEAD[name])
@@ -241,11 +274,11 @@ class World:
             second[across[1]] = 2 * corner[across[1]] - 1
             one, two, both = (solid[tuple((out + step).T)] for step in (first, second, first + second))
             open_[:, index] = np.where(one & two, 0, 3 - one.astype(int) - two - both)
-        light = 0.35 + 0.65 * sun[tuple(out.T)]
+        light = _seen(sun[tuple(out.T)])
         shade = _BRIGHT[name] * _OPEN[open_] * light[:, None]
 
         size = self._size()
-        column = {"top": 0, "bottom": 2}.get(name, 1) * size
+        column = _COLUMN.get(name, 1) * size
         row = (kinds[tuple(places.T)] - 1)[:, None] * size
         uv = np.empty((len(places), 4, 2))
         uv[..., 0] = column + np.array([0, size, size, 0])
@@ -256,6 +289,11 @@ class World:
         for array in (found, uv, shade):
             array[turn] = np.roll(array[turn], 1, 1)
         return Quads(found, uv, shade)
+
+
+def _seen(light: NDArray | float) -> NDArray | float:
+    """How bright a face is drawn: it never gets quite dark."""
+    return 0.35 + 0.65 * light
 
 
 def sky(
@@ -314,8 +352,11 @@ def view(
 
     ``background`` is what stands behind it, a ``sky`` of the picture's size. ``air`` is the colour far things take on;
     it begins at ``clear`` times the distance of the target. ``also`` adds more faces with their texture, in blocks, such
-    as a mob: ``(model.quads().scaled(1 / 16).moved(4, 2, 9), its_texture)``.
+    as a mob, turned to look at the viewer: ``(model.quads().scaled(1 / 16).moved(4, 2, 9, turn=180), its_texture)``.
     """
+    if background is not None and background.shape[:2] != (height, width):
+        tall, wide = background.shape[:2]
+        raise ValueError(f"the background is {wide} x {tall}, the picture {width} x {height}")
     scene = Scene(
         width,
         height,

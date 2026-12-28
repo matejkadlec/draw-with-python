@@ -1,4 +1,4 @@
-"""A valley with a lake in the evening of a clear day, and the Stumpkeeper on his way home.
+"""A valley with a lake on a clear day, and the Stumpkeeper on a hill above it.
 
 Run it with ``uv run python examples/landscape.py``. It writes ``landscape.png`` beside this file.
 """
@@ -65,9 +65,10 @@ def valley():
         + 5 * (hills - 0.5)
         + 4 * (rough - 0.5) * (0.4 + away)
         + 7 * away * hills
-        + 23 * peak * (0.5 + rough)
+        + 14 * peak * (0.5 + rough)
     )
-    heights = np.clip(heights - 9 * lake, 1, 46)
+    knoll = np.exp(-(((x - 58) / 7) ** 2) - ((z - 84) / 6) ** 2)  # close to the viewer
+    heights = np.clip(heights - 9 * lake + 6.4 * knoll, 1, 46)
     world.land(heights, "grass", "dirt", "stone")
 
     level = 5
@@ -88,7 +89,7 @@ def valley():
     free = lambda a, b: world.blocks[a, world.ground(a, b) - 1, b] == world.number("grass")  # noqa: E731
     for index in range(90):
         a, b = (dwp.chance(index, np.arange(2), seed=6) * np.array([116, 88]) + 2).astype(int)
-        if free(a, b) and world.ground(a, b) < 22 and not (38 < a < 66 and b > 58):
+        if free(a, b) and world.ground(a, b) < 22 and not (34 < a < 70 and b > 58):
             world.tree(a, b, "log", "leaves", tall=4 + index % 3, seed=index)
     tuft, flower = dwp.sprite(TUFT, GRASS), dwp.sprite(FLOWER, {**GRASS, "f": "#f2f0ff", "y": "#f4b83c"})
     for a, b in np.argwhere(dwp.grain(110, 120, seed=9) > 0.82):
@@ -110,13 +111,13 @@ def stumpkeeper():
 def landscape(width=960, height=540):
     world = valley()
     quads, texture = stumpkeeper()
-    place = 53, 66
-    walker = quads.moved(turn=150).moved(place[0] + 0.5, world.ground(*place), place[1] + 0.5)
+    place = 57, 85
+    walker = quads.moved(turn=160).moved(place[0] + 0.5, world.ground(*place), place[1] + 0.5)
     return worlds.view(
         world,
         width,
         height,
-        target=(61, 13.8, 62),
+        target=(61, 15.5, 62),
         across=43,
         distance=52,
         turn=8,
