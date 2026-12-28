@@ -115,6 +115,8 @@ class World:
         A height is the place of the ``top`` block, 0 at the lowest. Under 0 the column stays empty.
         """
         width, height, depth = self.blocks.shape
+        if not np.isfinite(heights).all():
+            raise ValueError("heights has places without a finite number")
         level = np.asarray(heights).round().astype(int).T
         if level.shape != (width, depth):
             raise ValueError(f"heights is {level.shape[::-1]}, the world is {(depth, width)} from above")
@@ -230,13 +232,9 @@ class World:
         return light
 
     def _part_faces(self, kind: int, start: NDArray, size: NDArray, sun: NDArray[np.float32]) -> Quads:
-        """The faces of a part, cut at the borders of blocks, so that each piece shows its place on the tile."""
+        """The faces of a part, cut at the borders of blocks: each piece shows its place on the tile, in the light there."""
         end = start + size
         first, last = np.floor(start + 1e-6).astype(int), np.ceil(end - 1e-6).astype(int)
-        # as bright as the brightest place it touches: a ledge reaches out of its wall
-        low = np.clip(first + 1, (0, 1, 0), np.array(sun.shape) - 1)
-        touched = [slice(a, max(b + 1, a + 1)) for a, b in zip(low, last, strict=True)]
-        light = _seen(float(sun[tuple(touched)].max()))
         cells = np.stack(np.meshgrid(*map(np.arange, first, last), indexing="ij"), -1).reshape(-1, 3)
         found, uv, shade = [], [], []
         for name, ahead in _AHEAD.items():
@@ -250,7 +248,9 @@ class World:
             on_tile = np.stack([(within - corners[0]) @ right, (within - corners[0]) @ down], -1)
             found.append(places)
             uv.append((on_tile + np.array([_COLUMN.get(name, 1), kind - 1])) * self._size())
-            shade.append(np.full((len(outer), 4), _BRIGHT[name] * light))
+            there = np.clip(outer + 1, (0, 1, 0), np.array(sun.shape) - 1)
+            light = _seen(sun[tuple(there.T)])
+            shade.append(np.repeat(_BRIGHT[name] * light[:, None], 4, 1))
         return Quads(np.concatenate(found), np.concatenate(uv), np.concatenate(shade))
 
     def _faces(self, name: str, solid: NDArray[np.bool_], sun: NDArray[np.float32]) -> Quads:

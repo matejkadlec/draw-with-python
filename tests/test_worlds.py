@@ -123,6 +123,16 @@ def test_light_of_parts_and_plants():
     assert ledge.quads().shade[-10:].max() == 1  # cut once where it leaves the wall
 
 
+def test_a_long_part_gets_darker_on_its_way_in():
+    world = small(14, 4, 3)
+    world.fill("stone", (0, 0, 0), (12, 3, 2))
+    world.fill("", (1, 1, 1), (12, 1, 1))  # open at its right end only
+    world.part("stone", (1, 1, 1.2), (13, 0.1, 0.6))
+    quads = world.quads()
+    runner = quads.shade[(quads.normals[:, 1] > 0.5) & np.isclose(quads.corners[..., 1], 1.1).all(1)][:, 0]
+    assert np.allclose(runner, 0.35 + 0.65 * np.array([0, 0, 0, *np.arange(1, 11) / 10]))
+
+
 def test_light_reaches_nine_steps_and_never_comes_from_below():
     tunnel = small(14, 4, 3)
     tunnel.fill("stone", (0, 0, 0), (12, 3, 2))
@@ -174,6 +184,9 @@ def test_land_follows_the_heights():
     assert world.ground(0, 0) == 0
     with pytest.raises(ValueError, match="up to 12, but the highest place of the world is 11"):
         world.land(np.full((4, 6), 12), "grass", "dirt", "stone")
+    for strange in (np.nan, np.inf):
+        with pytest.raises(ValueError, match="without a finite number"):
+            world.land(np.full((4, 6), strange), "grass", "dirt", "stone")
     with pytest.raises(ValueError, match=r"heights is \(6, 4\)|heights is"):
         world.land(heights.T, "grass", "dirt", "stone")
 
@@ -198,7 +211,7 @@ def test_crowns_have_no_holes(tall):
         world.tree(5, 5, "log", "leaves", tall=tall, seed=seed)
         solid = np.pad(world.blocks > 0, 1)
         beside = sum(np.roll(solid, step, axis).astype(int) for axis in range(3) for step in (-1, 1))
-        assert not (beside[~solid] >= 5).any(), seed
+        assert not (beside[~solid] >= 4).any(), seed
 
 
 def test_fill_takes_any_order_and_stays_inside():
@@ -265,6 +278,8 @@ def test_air_makes_far_things_pale():
     gain = hazy[drawn, column, 0] - clear[drawn, column, 0]
     assert gain[2] > 40
     assert gain[-1] == 0
+    later = worlds.view(world, 80, 60, air="#ffffff", clear=1.5, **options)[..., :3].astype(int)
+    assert 0 < (later - clear).sum() < 0.7 * (hazy - clear).sum()
 
 
 def test_more_models_can_join():
