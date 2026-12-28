@@ -59,3 +59,11 @@ def test_the_guide_names_every_ready_ramp():
 
     ready = {name for name in vars(ramps) if name.isupper()}
     assert ready == set(re.findall(r"`([A-Z_]+)`", guide.read("tiles")))
+
+
+def test_the_readme_works_outside_the_repository():
+    """PyPI shows it too, where a link into the repository leads nowhere."""
+    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    links = re.findall(r"\]\(([^)]+)\)", readme)
+    assert links
+    assert [link for link in links if not link.startswith("https://")] == []

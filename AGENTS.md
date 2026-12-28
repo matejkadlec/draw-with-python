@@ -49,8 +49,8 @@ uv run dwp guide              # the drawing guide that ships with the library
 2. **The core needs numpy and Pillow, nothing else.** Anything faster or heavier is an extra, and the library works
    without it. A new dependency needs a reason in `docs/design.md` and ready-made builds for Windows and Linux.
 3. **Pictures are plain numpy arrays:** RGBA, `uint8`, height x width x 4. Tone maps and height maps are `float`
-   arrays from 0 (dark) to 1 (light). Functions take arrays and return new ones; they don't change their input. A seed, a switch and
-   every other option is given by name (`*` in the signature), so that options can be added later.
+   arrays from 0 (dark) to 1 (light). Functions take arrays and return new ones; they don't change their input.
+   A seed, a switch and every other option is given by name (`*` in the signature), so that options can be added later.
 4. **Same input, same picture.** Everything with chance takes a `seed`. No global random state, no clock.
 5. **Look at what you draw.** After a change that touches pictures, open the review sheet and look at it, large and
    at its real size. A green test does not say that a picture is good.
@@ -80,8 +80,8 @@ uv run dwp guide              # the drawing guide that ships with the library
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`.
 - Stage explicit paths and read `git diff --staged` before a commit. Secrets, scratch files and review sheets stay out.
 - **A second pair of eyes before the merge:** start a fresh review agent that has not seen the work, give it the pull
-  request and this file, and fix what it finds (bugs, broken promises, pictures that look wrong). This also holds for
-  changes that come from work on another project, such as Realmforge. Text and CI changes don't need it.
+  request and this file, and fix what it finds (bugs, broken promises, pictures that look wrong). This holds for
+  every pull request, also for changes that come from work on another project, such as Realmforge.
 - Merge your own pull request (squash) once that review has nothing serious open and CI is green on both systems. Leave
   it open when Matěj should decide something first, and ask him.
 - Don't rewrite history on `master`, and don't discard uncommitted work you did not make.
@@ -94,5 +94,11 @@ Then what ran and passed, and what was not checked. End with a question only whe
 
 ## Releases
 
-Raise `version` in `pyproject.toml`, date the section in `CHANGELOG.md`, merge, then tag the merge commit `v<version>`.
-Projects pin that tag. The library is not on PyPI yet.
+1. In a pull request: raise `version` in `pyproject.toml` (then `uv lock`), date the section in `CHANGELOG.md`, and
+   correct the version in the install commands of `README.md` and `skills/draw-with-python/SKILL.md`.
+2. After the merge the merge commit gets the tag `v<version>`: `git tag -a v0.1.1 -m "draw-with-python 0.1.1"` and
+   `git push origin v0.1.1`. Claude's cloud sessions can't push tags, so there the command goes to Matěj.
+3. The tag starts `.github/workflows/release.yml`, which tests, builds and publishes to
+   [PyPI](https://pypi.org/project/draw-with-python/). A version on PyPI can't be replaced, only followed by a new one.
+
+The README is also the page on PyPI, so its links and pictures need full addresses.
