@@ -11,7 +11,7 @@ import json
 import math
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -36,7 +36,8 @@ class Box:
     """A box of a bone.
 
     ``origin`` is its corner with the smallest numbers. Its size is in whole pixels, since each pixel is one of the texture.
-    ``uv`` is where its unfolded faces lie on the texture; ``Model.pack`` finds a place for boxes that have none.
+    ``uv`` is where its unfolded faces lie on the texture; ``Model.pack`` finds a place for boxes that have none. Two
+    boxes with the same ``uv`` share their pixels.
     ``rotation`` turns it round ``pivot``, its middle unless given. ``inflate`` makes it larger on every side without a
     larger texture. ``paint`` is for ``skins.paint``.
     """
@@ -52,14 +53,17 @@ class Box:
     rest: dict[str, Any] = field(default_factory=dict)
     """What the file says beyond that. It is written back as it was."""
 
-    def __post_init__(self) -> None:
-        if any(self.rotation) and self.pivot is None:
-            self.pivot = tuple(start + size / 2 for start, size in zip(self.origin, self.size, strict=True))
+    @property
+    def turning_point(self) -> Place:
+        """The place it is turned round: its ``pivot``, or its middle."""
+        if self.pivot is not None:
+            return self.pivot
+        return tuple(start + size / 2 for start, size in zip(self.origin, self.size, strict=True))
 
     @property
     def footprint(self) -> tuple[int, int]:
         """How much of the texture its unfolded faces take: width and height."""
-        wide, tall, deep = (math.ceil(size) for size in self.size)
+        wide, tall, deep = _whole(self.size)
         return 2 * (wide + deep), tall + deep
 
 
@@ -129,6 +133,9 @@ class Model:
         waiting = [box for box in self.boxes if box.uv is None]
         for box in sorted(waiting, key=lambda box: box.footprint[::-1], reverse=True):
             wide, tall = box.footprint
+            if wide == 0 or tall == 0:  # nothing of it can be seen
+                box.uv = (0, 0)
+                continue
             sums = np.pad(taken.astype(int).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
             if wide > width or tall > height:
                 free = np.zeros((0, 2), int)
@@ -155,9 +162,9 @@ class Model:
         for bone in self.bones.values():
             chain = self._chain(bone)
             for box in bone.boxes:
-                for name, corners, uv in _unfold(bone, box):
+                for name, corners, uv in unfold(bone, box):
                     if any(box.rotation):
-                        corners = _turn(corners, box.rotation, box.pivot or (0, 0, 0))
+                        corners = _turn(corners, box.rotation, box.turning_point)
                     for link in chain:
                         turned = np.add(link.rotation, pose.get(link.name, (0, 0, 0)))
                         corners = _turn(corners, turned, link.pivot)
@@ -209,7 +216,13 @@ class Model:
                 entry["cubes"] = [_box_json(box) for box in bone.boxes]
             bones.append(entry)
         geometry = {"description": description, "bones": bones} | self.rest.get("geometry", {})
-        return {"format_version": self.format_version, "minecraft:geometry": [geometry]}
+        others = list(self.rest.get("others", []))
+        others.insert(self.rest.get("place", 0), geometry)
+        return {
+            "format_version": self.format_version,
+            **self.rest.get("file", {}),
+            "minecraft:geometry": others,
+        }
 
     def save(self, path: str | Path) -> Path:
         """Write the model as Bedrock geometry."""
@@ -222,25 +235,34 @@ class Model:
 
 
 def load_model(path: str | Path, *, identifier: str | None = None) -> Model:
-    """Read Bedrock geometry. A file with several models needs the ``identifier`` of one."""
+    """Read Bedrock geometry. A file with several models needs the ``identifier`` of one; the others are kept for writing."""
     content = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     found = content.get("minecraft:geometry") if isinstance(content, dict) else None
     if not found:
         raise ValueError(f'{path} holds no "minecraft:geometry"; older formats are not read')
-    names = [geometry["description"]["identifier"] for geometry in found]
+    names = [geometry.get("description", {}).get("identifier") for geometry in found]
+    if None in names:
+        raise ValueError(f"{path} holds a model without an identifier in its description")
     if identifier is None and len(found) > 1:
         raise ValueError(f"{path} holds several models, choose one with identifier: {', '.join(names)}")
     if identifier is not None and identifier not in names:
         raise ValueError(f"{path} holds no {identifier}, only {', '.join(names)}")
-    geometry = found[names.index(identifier) if identifier else 0]
+    place = names.index(identifier) if identifier else 0
+    geometry = found[place]
     description = dict(geometry["description"])
     model = Model(
-        (int(description.pop("texture_width", 64)), int(description.pop("texture_height", 64))),
+        (int(description.pop("texture_width", 16)), int(description.pop("texture_height", 16))),
         description.pop("identifier"),
     )
     model.format_version = content.get("format_version", model.format_version)
     others = {key: value for key, value in geometry.items() if key not in ("description", "bones")}
-    model.rest = {"description": description, "geometry": others}
+    model.rest = {
+        "description": description,
+        "geometry": others,
+        "place": place,
+        "others": found[:place] + found[place + 1 :],
+        "file": {k: v for k, v in content.items() if k not in ("format_version", "minecraft:geometry")},
+    }
     for entry in geometry.get("bones", []):
         entry = dict(entry)
         cubes = entry.pop("cubes", [])
@@ -283,8 +305,8 @@ def _written(part: Box | Bone) -> dict[str, Any]:
 
 def _box_json(box: Box) -> dict[str, Any]:
     entry: dict[str, Any] = {"origin": _numbers(box.origin), "size": _numbers(box.size)}
-    if box.pivot is not None:
-        entry["pivot"] = _numbers(box.pivot)
+    if box.pivot is not None or any(box.rotation):
+        entry["pivot"] = _numbers(box.turning_point)
     entry |= _written(box) | box.rest
     if box.uv is not None:
         entry["uv"] = box.uv if isinstance(box.uv, dict) else _numbers(box.uv)
@@ -319,9 +341,14 @@ def _turn(
     return (points - middle) @ (np.array(round_z) @ round_y @ round_x).T + middle
 
 
+def _whole(size: Sequence[float]) -> tuple[int, ...]:
+    """A size as the texture is laid out for it: GeckoLib and Blockbench leave parts of pixels out."""
+    return tuple(math.floor(part + 1e-6) for part in size)
+
+
 def _box_regions(box: Box, mirror: bool) -> dict[str, tuple[float, float, float, float]]:
     """Where each face of an unfolded box lies: left, top, right, bottom, with left and right swapped when mirrored."""
-    wide, tall, deep = box.size
+    wide, tall, deep = _whole(box.size)
     u, v = box.uv
     regions = {
         "right": (u, v + deep, deep, tall),
@@ -337,7 +364,7 @@ def _box_regions(box: Box, mirror: bool) -> dict[str, tuple[float, float, float,
     return {name: (x, y, x + w, y + h) for name, (x, y, w, h) in regions.items()}
 
 
-def _unfold(bone: Bone, box: Box) -> Iterator[tuple[str, NDArray[np.float64], NDArray[np.float64]]]:
+def unfold(bone: Bone, box: Box) -> Iterator[tuple[str, NDArray[np.float64], NDArray[np.float64]]]:
     """The faces of a box before any rotation: name, corners in space, corners on the texture."""
     inflate = box.inflate if box.inflate is not None else bone.inflate or 0
     mirror = box.mirror if box.mirror is not None else bool(bone.mirror)
@@ -356,6 +383,8 @@ def _unfold(bone: Bone, box: Box) -> Iterator[tuple[str, NDArray[np.float64], ND
     single = isinstance(box.uv, dict)
     regions = {} if box.uv is None or single else _box_regions(box, mirror)
     for name, places in corners.items():
+        if 0 in _face_size(box, name):
+            continue
         turns = 0
         if single:
             entry = box.uv.get(FACES[name])
@@ -365,7 +394,7 @@ def _unfold(bone: Bone, box: Box) -> Iterator[tuple[str, NDArray[np.float64], ND
             right, bottom = left + size[0], top + size[1]
             turns = round(entry.get("uv_rotation", 0) / 90) % 4
         elif box.uv is None:
-            left, top, (right, bottom) = 0, 0, _face_size(box, name)
+            left, top, (right, bottom) = 0, 0, _whole(_face_size(box, name))
         else:
             left, top, right, bottom = regions[name]
             if name == "bottom":  # an unfolded box shows its bottom as if seen from inside
@@ -383,16 +412,12 @@ def _face_size(box: Box, name: str) -> tuple[float, float]:
     )
 
 
-def _regions(box: Box) -> list[tuple[int, int, int, int]]:
-    """The parts of the texture a box takes: left, top, right, bottom in whole pixels."""
+def _regions(box: Box, bone: Bone | None = None) -> list[tuple[int, int, int, int]]:
+    """The parts of the texture its faces take: left, top, right, bottom in whole pixels."""
     if box.uv is None:
         return []
-    if isinstance(box.uv, dict):
-        flat = [uv for _, _, uv in _unfold(Bone(""), box)]
-        ends = [(uv.min(0), uv.max(0)) for uv in flat]
-        return [(*np.floor(a).astype(int).tolist(), *np.ceil(b).astype(int).tolist()) for a, b in ends]
-    (left, top), (wide, tall) = (math.floor(place) for place in box.uv), box.footprint
-    return [(left, top, left + wide, top + tall)]
+    ends = [(uv.min(0), uv.max(0)) for _, _, uv in unfold(bone or Bone(""), box)]
+    return [(*np.floor(a).astype(int).tolist(), *np.ceil(b).astype(int).tolist()) for a, b in ends]
 
 
 def entity_light(normals: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -421,7 +446,7 @@ def view(
     quads = model.quads(pose)
     if len(quads) == 0:
         raise ValueError("the model has no boxes")
-    _expect_size(model, texture)
+    quads = replace(quads, uv=quads.uv * _times(model, texture))
     points = quads.corners.reshape(-1, 3)
     low, high = float(points[:, 1].min()), float(points[:, 1].max())
     around = float(np.hypot(points[:, 0], points[:, 2]).max())
@@ -453,10 +478,14 @@ def sheet(
 ) -> Picture:
     """A sheet with the mob from four sides, in every pose, as large as from 12 blocks away, and with its texture.
 
-    ``poses`` gives them names: ``{"walks": {"left_leg": (25, 0, 0)}}``. ``large`` is about how tall the large ones get.
+    ``poses`` gives them names: ``{"walks": {"left_leg": (25, 0, 0)}}``. ``large`` is about how tall the large ones get,
+    a low and wide mob stays smaller.
     """
     points = model.quads().corners.reshape(-1, 3)
-    size = large / max(float(np.ptp(points[:, 1])), 1.0)
+    if len(points) == 0:
+        raise ValueError("the model has no boxes")
+    around = float(np.hypot(points[:, 0], points[:, 2]).max())
+    size = large / max(float(np.ptp(points[:, 1])), 2 * around / 1.5, 1.0)
     turns = {"front left": 30, "front right": -40, "side": 90, "back": 205}
     shown = [(name, view(model, texture, turn=turn, scale=size)) for name, turn in turns.items()]
     for name, pose in (poses or {}).items():
@@ -498,10 +527,13 @@ def _card(name: str, picture: Picture, tall: int) -> Picture:
     return paste(paste(result, title, 0, 0), card, 0, title.shape[0] + 6)
 
 
-def _expect_size(model: Model, texture: Picture) -> None:
+def _times(model: Model, texture: Picture) -> int:
+    """How many pixels of the texture one pixel of the model has: 1, or more on a finer texture."""
     height, width = texture.shape[:2]
-    if (width, height) != tuple(model.texture):
+    times = width // model.texture[0]
+    if times < 1 or (width, height) != (model.texture[0] * times, model.texture[1] * times):
         raise ValueError(f"the texture is {width} x {height}, but the model wants {_size(model.texture)}")
+    return times
 
 
 def check(model: Model, texture: Picture | None = None) -> list[str]:
@@ -512,78 +544,108 @@ def check(model: Model, texture: Picture | None = None) -> list[str]:
             model._chain(bone)
         except ValueError as error:
             return [str(error)]
-    width, height = model.texture
-    places: dict[tuple[int, int, int, int], str] = {}
+    names = {
+        id(box): f"box {n} of {bone.name}"
+        for bone in model.bones.values()
+        for n, box in enumerate(bone.boxes, 1)
+    }
+    placed: list[tuple[str, list[tuple[int, int, int, int]]]] = []
     for bone in model.bones.values():
-        for number, box in enumerate(bone.boxes, 1):
-            name = f"box {number} of {bone.name}"
+        for box in bone.boxes:
+            name, regions = names[id(box)], _regions(box, bone)
             if box.uv is None:
                 problems.append(f"{name} has no place on the texture yet: call pack()")
                 continue
-            if not isinstance(box.uv, dict) and any(size != int(size) for size in box.size):
-                problems.append(f"{name} has the size {_size(box.size)}; programs differ on parts of pixels")
-            for region in _regions(box):
-                left, top, right, bottom = region
-                if left < 0 or top < 0 or right > width or bottom > height:
-                    problems.append(f"{name} reaches out of the texture, to {right}, {bottom}")
-                for other, owner in places.items():
-                    apart = right <= other[0] or other[2] <= left or bottom <= other[1] or other[3] <= top
-                    # two boxes may share one place on purpose, such as both legs
-                    if not apart and region != other and owner != name:
-                        problems.append(f"{name} and {owner} overlap on the texture")
-                places.setdefault(region, name)
+            if isinstance(box.uv, dict):
+                if box.mirror if box.mirror is not None else bone.mirror:
+                    problems.append(
+                        f"{name} is mirrored and has a place for each face; programs differ on that"
+                    )
+            elif _whole(box.size) != tuple(box.size):
+                problems.append(
+                    f"{name} has the size {_size(box.size)}, but pixels for {_size(_whole(box.size))}: they get stretched"
+                )
+            problems += _outside(name, regions, model.texture)
+            for other, taken in placed:
+                # two boxes may share their pixels on purpose, such as both legs
+                if set(regions) != set(taken) and any(_overlap(a, b) for a in regions for b in taken):
+                    problems.append(f"{name} and {other} overlap on the texture")
+            placed.append((name, regions))
     sides = [side for side in model.sides() if side.box.uv is not None]
     lowest = min((side.corners[:, 1].min() for side in sides), default=0)
     if lowest < -0.51:
         problems.append(f"it reaches {-lowest:.1f} pixels into the ground")
-    problems += _flicker(model, sides)
+    problems += _flicker(names, sides)
     if texture is not None:
-        if (texture.shape[1], texture.shape[0]) != tuple(model.texture):
-            problems.append(
-                f"the texture is {texture.shape[1]} x {texture.shape[0]}, not {_size(model.texture)}"
-            )
-        else:
-            problems += _unpainted(model, sides, texture)
-    return list(dict.fromkeys(problems))
-
-
-def _name(model: Model, side: Side) -> str:
-    return f"box {side.bone.boxes.index(side.box) + 1} of {side.bone.name}"
-
-
-def _flicker(model: Model, sides: list[Side]) -> list[str]:
-    """Faces of two boxes that lie in one plane, look the same way and overlap: the game can't tell which is in front."""
-    planes: dict[tuple[int, int, float], list[tuple[Side, list[float], list[float]]]] = {}
-    for side in sides:
-        low, high = side.corners.min(0), side.corners.max(0)
-        flat = np.flatnonzero(high - low < 1e-6)
-        if len(flat) != 1:  # turned, or without a surface
-            continue
-        axis = int(flat[0])
-        facing = np.cross(side.corners[3] - side.corners[0], side.corners[1] - side.corners[0])[axis] > 0
-        others = [index for index in range(3) if index != axis]
-        key = (axis, int(facing), round(float(low[axis]), 4))
-        planes.setdefault(key, []).append((side, low[others].tolist(), high[others].tolist()))
-    problems = []
-    for entries in planes.values():
-        for (one, low, high), (two, low_two, high_two) in itertools.combinations(entries, 2):
-            shared = [min(b, d) - max(a, c) for a, b, c, d in zip(low, high, low_two, high_two, strict=True)]
-            if one.box is not two.box and min(shared) > 0.01:
-                problems.append(
-                    f"the {one.name} of {_name(model, one)} and of {_name(model, two)} lie in one plane and will flicker"
-                )
+        try:
+            problems += _unpainted(names, sides, texture, _times(model, texture))
+        except ValueError as error:
+            problems.append(str(error))
     return problems
 
 
-def _unpainted(model: Model, sides: list[Side], texture: Picture) -> list[str]:
-    problems = []
+def _overlap(one: tuple[int, int, int, int], two: tuple[int, int, int, int]) -> bool:
+    return one[0] < two[2] and two[0] < one[2] and one[1] < two[3] and two[1] < one[3]
+
+
+def _outside(name: str, regions: list[tuple[int, int, int, int]], texture: tuple[int, int]) -> list[str]:
+    if not regions:
+        return []
+    low, high = np.array(regions)[:, :2].min(0), np.array(regions)[:, 2:].max(0)
+    if (low >= 0).all() and (high <= texture).all():
+        return []
+    return [f"{name} reaches out of the texture: it takes {low[0]}, {low[1]} to {high[0]}, {high[1]}"]
+
+
+def _listed(words: Sequence[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def _flicker(names: dict[int, str], sides: list[Side]) -> list[str]:
+    """Faces of two boxes in one plane that look the same way and overlap: the game can't tell which is in front."""
+    if not sides:
+        return []
+    corners = np.array([side.corners for side in sides])
+    normals = np.cross(corners[:, 3] - corners[:, 1], corners[:, 2] - corners[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
+    height = (normals * corners[:, 0]).sum(1)
+    same = (normals @ normals.T > 1 - 1e-7) & (np.abs(height[:, None] - height) < 0.004)
+    found: dict[tuple[int, int], list[str]] = {}
+    for first, second in np.argwhere(np.triu(same, 1)):
+        one, two = sides[first], sides[second]
+        if one.box is not two.box and _covers(one.corners, two.corners):
+            found.setdefault((id(one.box), id(two.box)), []).append(one.name)
+    return [
+        f"the {_listed(faces)} of {names[one]} lie{'s' if len(faces) == 1 else ''} in one plane with {names[two]}"
+        f" and will flicker"
+        for (one, two), faces in found.items()
+    ]
+
+
+def _covers(one: NDArray[np.float64], two: NDArray[np.float64]) -> bool:
+    """Whether two rectangles in one plane overlap: no edge of either has them on different sides."""
+    for corners in (one, two):
+        for edge in (corners[1] - corners[0], corners[3] - corners[0]):
+            along = edge / np.linalg.norm(edge)
+            a, b = one @ along, two @ along
+            if min(a.max(), b.max()) - max(a.min(), b.min()) < 0.01:
+                return False
+    return True
+
+
+def _unpainted(names: dict[int, str], sides: list[Side], texture: Picture, times: int) -> list[str]:
     height, width = texture.shape[:2]
+    empty: dict[int, list[str]] = {}
     for side in sides:
-        left, top = np.floor(side.uv.min(0)).astype(int).clip(0)
-        right, bottom = np.ceil(side.uv.max(0)).astype(int)
+        left, top = np.floor(side.uv.min(0) * times).astype(int).clip(0)
+        right, bottom = np.ceil(side.uv.max(0) * times).astype(int)
         part = texture[top : min(bottom, height), left : min(right, width), 3]
         if part.size and not (part > 0).any():
-            problems.append(f"the {side.name} of {_name(model, side)} is empty on the texture")
+            empty.setdefault(id(side.box), []).append(side.name)
+    problems = [
+        f"the {_listed(faces)} of {names[box]} {'is' if len(faces) == 1 else 'are'} empty on the texture"
+        for box, faces in empty.items()
+    ]
     if ((texture[..., 3] > 0) & (texture[..., 3] < 255)).any():
         problems.append("some pixels are half see-through; the game shows them solid or not at all")
     return problems

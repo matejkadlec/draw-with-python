@@ -106,6 +106,15 @@ def test_single_faces_have_their_own_places():
     assert [side.name for side in model.sides()] == ["front", "back", "right", "left", "top"]
 
 
+def test_single_upper_and_lower_faces_lie_as_in_the_game():
+    """The upper left of ``up`` lies at the mob's right back, that of ``down`` at its right front."""
+    model, _, box = dice()
+    box.uv = {name: {"uv": [0, 0], "uv_size": [4, 2]} for name in ("up", "down")}
+    for side in model.sides():
+        first = side.corners[(side.uv == 0).all(1)][0]
+        assert first[[0, 2]].tolist() == [2, 1 if side.name == "top" else -1]
+
+
 def test_single_faces_can_be_turned():
     model, texture, box = dice()
     texture[7, 5] = 255
@@ -240,6 +249,45 @@ def test_reading_and_writing_keeps_everything(tmp_path):
     assert "\r" not in text
 
 
+def test_other_models_of_a_file_are_kept(tmp_path):
+    two = json.loads(json.dumps(FILE)) | {"debug": True}
+    two["minecraft:geometry"].insert(0, {"description": {"identifier": "geometry.other"}, "bones": []})
+    path = tmp_path / "two.geo.json"
+    path.write_text(json.dumps(two), encoding="utf-8")
+    model = mobs.load_model(path, identifier="geometry.cart")
+    model.bones["bed"].boxes[0].origin = (-6, 5, -8)
+    written = json.loads(model.save(path).read_text(encoding="utf-8"))
+    two["minecraft:geometry"][1]["bones"][1]["cubes"][0]["origin"] = [-6, 5, -8]
+    assert written == two
+
+
+def test_what_a_file_leaves_out(tmp_path):
+    file = {
+        "format_version": "1.12.0",
+        "minecraft:geometry": [
+            {
+                "description": {"identifier": "geometry.short"},
+                "bones": [
+                    {
+                        "name": "body",
+                        "cubes": [{"origin": [2, 0, 0], "size": [2, 2, 2], "rotation": [0, 0, 90]}],
+                    }
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "short.geo.json"
+    path.write_text(json.dumps(file), encoding="utf-8")
+    model = mobs.load_model(path)
+    assert model.texture == (16, 16)
+    model.boxes[0].uv = (0, 0)
+    assert np.allclose(model.quads().corners.reshape(-1, 3).min(0), (-2, -4, 0))  # turned round 0, 0, 0
+    del file["minecraft:geometry"][0]["description"]["identifier"]
+    path.write_text(json.dumps(file), encoding="utf-8")
+    with pytest.raises(ValueError, match="without an identifier"):
+        mobs.load_model(path)
+
+
 def test_files_that_cannot_be_read(tmp_path):
     path = tmp_path / "model.geo.json"
     path.write_text('{"geometry.old": {"bones": []}}', encoding="utf-8")
@@ -288,20 +336,120 @@ def test_check_names_every_problem():
     bone.box((-1, -2, -1), (2, 4, 1), uv=(5, 5))
     bone.box((5, 0, 0), (2, 2.5, 2), uv=(28, 20))
     bone.box((9, 0, 0), (2, 2, 2))
+    bone.box((12, 0, 0), (1, 1, 1), uv={"north": {"uv": [0, 0]}}, mirror=True)
     texture[16, 8] = (9, 9, 9, 90)
-    said = "\n".join(mobs.check(model, texture))
-    for part in (
+    assert mobs.check(model, texture) == [
         "box 2 of body and box 1 of body overlap on the texture",
+        "box 3 of body has the size 2 x 2.5 x 2, but pixels for 2 x 2 x 2: they get stretched",
+        "box 3 of body reaches out of the texture: it takes 28, 20 to 36, 24",
+        "box 4 of body has no place on the texture yet: call pack()",
+        "box 5 of body is mirrored and has a place for each face; programs differ on that",
         "it reaches 2.0 pixels into the ground",
-        "the front of box 1 of body and of box 2 of body lie in one plane and will flicker",
-        "box 3 of body reaches out of the texture, to 36, 25",
-        "box 3 of body has the size 2 x 2.5 x 2",
-        "box 4 of body has no place on the texture yet",
-        "the front of box 3 of body is empty on the texture",
-        "half see-through",
-    ):
-        assert part in said
-    assert mobs.check(model, dwp.blank(16, 16))[-1] == "the texture is 16 x 16, not 32 x 32"
+        "the front of box 1 of body lies in one plane with box 2 of body and will flicker",
+        "the front, right and top of box 3 of body are empty on the texture",
+        "the front of box 5 of body is empty on the texture",
+        "some pixels are half see-through; the game shows them solid or not at all",
+    ]
+    assert mobs.check(model, dwp.blank(16, 16))[-1] == "the texture is 16 x 16, but the model wants 32 x 32"
+
+
+def test_boxes_may_use_the_empty_corners_of_others():
+    """An unfolded box leaves two corners of its rectangle free, and small boxes often lie there."""
+    model = mobs.Model((64, 32))
+    head = model.bone("head")
+    head.box((-4, 0, -4), (8, 10, 8), uv=(0, 0))
+    head.box((-1, 3, -6), (2, 4, 2), uv=(24, 0))
+    assert mobs.check(model) == []
+    flat = mobs.Model((64, 32))
+    flat.bone("carpet").box((-8, 0, -8), (16, 0, 16), uv=(-16, 0))  # only its upper and lower face are drawn
+    assert mobs.check(flat) == []
+
+
+@pytest.mark.parametrize("rotation", [(0, 0, 0), (10, 0, 0), (0, 10, 0), (13, -27, 41)])
+def test_flicker_is_found_on_turned_bones_too(rotation):
+    model = mobs.Model((64, 64))
+    head = model.bone("head", (0, 8, 0), rotation=rotation)
+    head.box((-4, 8, -4), (8, 8, 8))
+    head.box((-2, 9, -4), (4, 3, 8))
+    model.pack()
+    assert mobs.check(model) == [
+        "the front and back of box 1 of head lie in one plane with box 2 of head and will flicker"
+    ]
+
+
+def test_faces_that_only_seem_to_overlap():
+    model = mobs.Model((64, 64))
+    body = model.bone("body")
+    body.box((-4, 6, 0), (8, 8, 2), rotation=(0, 0, 45))
+    body.box((4.2, 14.5, 0), (2, 2, 2))  # beside a corner of the turned one, inside its outer rectangle
+    model.pack()
+    assert mobs.check(model) == []
+
+
+def test_parts_of_pixels_are_laid_out_as_in_the_game():
+    """GeckoLib and Blockbench lay a box 3.5 wide out as if it was 3 wide."""
+    model = mobs.Model((32, 32))
+    model.bone("body").box((0, 0, 0), (3.5, 4.9, 2.2), uv=(1, 2))
+    uv = {side.name: (*side.uv.min(0), *side.uv.max(0)) for side in model.sides()}
+    assert uv == {
+        "right": (1, 4, 3, 8),
+        "front": (3, 4, 6, 8),
+        "left": (6, 4, 8, 8),
+        "back": (8, 4, 11, 8),
+        "top": (3, 2, 6, 4),
+        "bottom": (6, 2, 9, 4),
+    }
+    assert np.ptp(model.quads().corners.reshape(-1, 3), 0).tolist() == pytest.approx([3.5, 4.9, 2.2])
+
+
+def test_flat_boxes_have_two_faces_at_most():
+    for size, names in (((0, 4, 4), {"left", "right"}), ((4, 0, 4), {"top", "bottom"}), ((0, 4, 0), set())):
+        model = mobs.Model((32, 32))
+        box = model.bone("body").box((0, 0, 0), size)
+        model.pack()
+        assert {side.name for side in model.sides()} == names
+        box.uv = {name: {"uv": [0, 0], "uv_size": [1, 1]} for name in mobs.FACES.values()}
+        assert {side.name for side in model.sides()} == names
+
+
+def test_poses_add_to_the_rotation_of_a_bone():
+    model = mobs.Model()
+    model.bone("arm", (0, 10, 0), rotation=(-30, 0, 0)).box((-1, 0, -1), (2, 10, 2), uv=(0, 0))
+    straight = mobs.Model()
+    straight.bone("arm", (0, 10, 0), rotation=(-90, 0, 0)).box((-1, 0, -1), (2, 10, 2), uv=(0, 0))
+    assert np.allclose(model.quads({"arm": (-60, 0, 0)}).corners, straight.quads().corners)
+
+
+def test_a_bone_inflates_boxes_that_do_not_say():
+    model, _, box = dice()
+    model.bones["body"].inflate = 0.5
+    assert np.ptp(model.quads().corners[..., 1]) == 7
+    box.inflate = 0
+    assert np.ptp(model.quads().corners[..., 1]) == 6
+
+
+def test_a_box_turned_later_turns_round_its_middle():
+    model, _, box = dice()
+    middle = model.quads().corners.reshape(-1, 3).mean(0)
+    box.rotation = (20, 30, 40)
+    assert np.allclose(model.quads().corners.reshape(-1, 3).mean(0), middle)
+    assert mobs._box_json(box)["pivot"] == [0, 3, 0]
+
+
+def test_finer_textures_fit_too():
+    model, texture, _ = dice()
+    fine = dwp.scale(texture, 2)
+    assert np.array_equal(mobs.view(model, fine), mobs.view(model, texture))
+    assert mobs.check(model, fine) == []
+
+
+@pytest.mark.parametrize("size", [(24, 2, 20), (30, 1, 20), (2, 40, 2), (1, 1, 1)])
+def test_sheets_of_low_and_tall_mobs_stay_small(size):
+    model = mobs.Model((128, 64))
+    model.bone("body").box((-size[0] / 2, 0, -size[2] / 2), size)
+    model.pack()
+    drawn = mobs.sheet(model, dwp.blank(128, 64, "#808080"))
+    assert max(drawn.shape) < 2200
 
 
 def test_views_of_one_model_have_one_size():
