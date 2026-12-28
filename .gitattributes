@@ -1,0 +1,4 @@
+# LF in the repository and in every checkout, so Windows and WSL do not fight over line endings
+* text=auto eol=lf
+
+*.png binary

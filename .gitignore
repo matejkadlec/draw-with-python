@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Builds of the package
+/build/
+/dist/
+
+# Caches of the tools
+.pytest_cache/
+.ruff_cache/
+
+# Review sheets and trial pictures (finished pictures live next to their script)
+/out/
+
+# Local scratch space
+/untracked/
+
+# Claude Code: personal settings and session worktrees
+.claude/settings.local.json
+.claude/worktrees/
+
+# Editors
+.vscode/
+.idea/
+
+# OS leftovers
+.DS_Store
+Thumbs.db
+desktop.ini
