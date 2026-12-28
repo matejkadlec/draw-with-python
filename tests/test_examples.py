@@ -30,3 +30,9 @@ def test_icons():
 
 def test_tiles():
     matches(example("tiles").overview(), "tiles")
+
+
+def test_gui():
+    module = example("gui")
+    matches(module.spellbar(), "spells")
+    matches(module.window(), "window")
