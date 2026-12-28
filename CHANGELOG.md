@@ -4,6 +4,8 @@
 
 - `Scene` and `Quads`: textured faces in space, seen by a camera, with a depth buffer. In plain numpy, and about ten
   times faster with numba (`pip install "draw-with-python[fast]"`), with the same picture
+- `dwp.minecraft.mobs`: models of boxes on bones, read and written as Bedrock geometry (GeckoLib, Blockbench), with a
+  place on the texture for every box, poses, views from all sides and checks. `dwp mob` shows a finished one
 - `tiles.as_block`: tiles shown on a block
 
 ## 0.1.0 (2026-12-28)

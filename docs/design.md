@@ -88,10 +88,11 @@ draw-with-python/
       tiles.py    block and material tiles: stone, bricks, planks, dirt, grass, leaves, ore, moss, cracks
       icons.py    item, spell and effect icons; grounds; slot previews
       gui.py      nine-slice frames, parchment, tabs, slots
-      entity.py   boxes, UV packing, Bedrock geometry in and out, face painters, baked shade, model checks
+      mobs.py     boxes on bones, places on the texture, Bedrock geometry in and out, poses, views, checks
+      skins.py    face painters and baked shade for mobs
       world.py    block worlds: terrain, trees, parts of blocks, sky, air, drawn lines
     guide/        the agent's guide as markdown, printed by `dwp guide`
-    __main__.py   dwp sheet | check | guide
+    __main__.py   dwp sheet | check | mob | guide
   examples/       neutral samples, one script per picture, with its PNG
   skills/draw-with-python/SKILL.md
   tests/          reference pictures, compared with tolerance
@@ -138,8 +139,8 @@ palette per project, no pure black, clumps of at least a few pixels, light from 
 | --- | --- |
 | `kit.py`, `spells.py`, `icons.py` | `reliefs`, `shape`, `pixel`, `minecraft.icons` |
 | `book2.py`, `sheet.py`, `dragon.py` (generic parts) | `minecraft.gui` |
-| `stone.py` | `fields`, `tone`, `minecraft.tiles`, `minecraft.entity` |
-| `geo.py`, `rast.c` | `scene`, `minecraft.entity` |
+| `stone.py` | `fields`, `tone`, `minecraft.tiles`, `minecraft.skins` |
+| `geo.py`, `rast.c` | `scene`, `minecraft.mobs` |
 | `world.py`, `bg.py`, `bg2.py` | `minecraft.world`, `scene` |
 | `letters.py`, `fonts.py` | `text` |
 | `check.py`, `sheet_*.py`, `show.py` | `checks`, `sheets` |
@@ -168,7 +169,8 @@ Issues 3, 4 and 5 can run side by side, then 6, then 7.
 | # | Issue | Size | After | Done when |
 | --- | --- | --- | --- | --- |
 | 8 | `scene`: numpy and numba renderers with matching pictures, extra `fast` | M | 2 | the two differ on under 0.5 % of pixels; a 100,000-quad scene takes under 1 s with numba |
-| 9 | `minecraft.entity`: boxes, UV packing, Bedrock geometry, face painters, baked shade, checks, turntable sheets | L | 5, 8 | a neutral sample golem: texture, `geo.json`, review sheet; a round trip of a `geo.json` keeps bones and pivots |
+| 9 | `minecraft.mobs`: boxes, bones, places on the texture, Bedrock geometry, poses, views, checks, `dwp mob` | M | 8 | reading and writing a `geo.json` keeps its bones, pivots and everything the library doesn't know |
+| 21 | `minecraft.skins`: face painters, baked shade, the guide's topic `mobs` | M | 5, 9 | a neutral sample mob: texture, `geo.json`, review sheet |
 
 **v0.3: scenes and letters.**
 
