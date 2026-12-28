@@ -90,6 +90,45 @@ def join_quads(parts: Sequence[Quads]) -> Quads:
     )
 
 
+def extrude(picture: Picture, depth: float, *, back: float = 0.55) -> Quads:
+    """A flat picture as a solid thing, such as letters for a title or an item in a hand.
+
+    Its lower left corner is at the origin, a pixel is one unit, its front faces the viewer and it reaches ``depth`` units
+    back. The walls have the colours of the pixels they belong to, ``back`` times as bright at their far end. Draw it with
+    the picture itself as the texture.
+    """
+    solid = np.pad(picture[..., 3] >= _raster.SOLID, 1)
+    height, width = picture.shape[:2]
+    whole = [(0, height), (width, height), (width, 0), (0, 0)]
+    front = [
+        [(x, y, 0) for x, y in whole],
+        [(x, y, -depth) for x, y in (whole[1], whole[0], whole[3], whole[2])],
+    ]
+    uv = [
+        [(x, height - y) for x, y in whole],
+        [(x, height - y) for x, y in (whole[1], whole[0], whole[3], whole[2])],
+    ]
+    parts = [Quads(np.array(front, float), np.array(uv, float))]
+    # for every side: where the neighbour lies, and the two ends of the pixel's edge, going round clockwise
+    sides = {
+        (-1, 0): ((0, 0), (1, 0)),
+        (1, 0): ((1, 1), (0, 1)),
+        (0, -1): ((0, 1), (0, 0)),
+        (0, 1): ((1, 0), (1, 1)),
+    }
+    for (down, across), ends in sides.items():
+        rows, columns = np.nonzero(solid[1:-1, 1:-1] & ~np.roll(solid, (-down, -across), (0, 1))[1:-1, 1:-1])
+        first, second = (np.stack([columns + x, height - rows - y], -1) for x, y in ends)
+        near, far = np.zeros((len(rows), 1)), np.full((len(rows), 1), -float(depth))
+        corners = [
+            np.concatenate(p, -1) for p in ((first, far), (second, far), (second, near), (first, near))
+        ]
+        pixel = np.array([(0, 0), (1, 0), (1, 1), (0, 1)], float)
+        places = np.stack([columns, rows], -1)[:, None] + pixel
+        parts.append(Quads(np.stack(corners, 1), places, np.tile([back, back, 1, 1], (len(rows), 1))))
+    return join_quads(parts)
+
+
 class Scene:
     """A camera and what it has seen so far.
 

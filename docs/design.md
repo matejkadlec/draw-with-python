@@ -83,7 +83,7 @@ draw-with-python/
     checks.py     size, hard alpha, palette, colour count, darkest colour, seams
     scene.py      faces in space with their texture, a camera, light
     _raster.py    draws them, in numpy; _raster_fast.py does the same with numba
-    text/         our own block letters, 3D extrusion (logos)
+    letters.py    our own block letters, flat and chiselled; scene.extrude makes them solid
     minecraft/
       tiles.py    block and material tiles: stone, bricks, planks, dirt, grass, leaves, ore, moss, cracks
       icons.py    item, spell and effect icons; grounds; slot previews
@@ -142,7 +142,7 @@ palette per project, no pure black, clumps of at least a few pixels, light from 
 | `stone.py` | `fields`, `tone`, `minecraft.tiles`, `minecraft.skins` |
 | `geo.py`, `rast.c` | `scene`, `minecraft.mobs` |
 | `world.py`, `bg.py`, `bg2.py` | `minecraft.worlds`, `scene` |
-| `letters.py`, `fonts.py` | `text` |
+| `letters.py`, `fonts.py` | `letters`, `scene` |
 | `check.py`, `sheet_*.py`, `show.py` | `checks`, `sheets` |
 | `logo*.py`, `icon.py`, `sentinel.py`, `chanter.py`, `astone.py`, scene parts of `bg.py` | stay Realmforge's (R2) |
 
@@ -177,7 +177,7 @@ Issues 3, 4 and 5 can run side by side, then 6, then 7.
 | # | Issue | Size | After | Done when |
 | --- | --- | --- | --- | --- |
 | 10 | `minecraft.worlds`: block worlds with light, air and plants | M | 8 | a neutral sample landscape at 960 × 540 |
-| 11 | `text`: block letters and 3D extrusion | M | 8 | a sample wordmark, large and at 64 px |
+| 11 | `letters`: block letters and 3D extrusion | M | 8 | a sample wordmark, large and at 64 px |
 
 **Realmforge's side.**
 

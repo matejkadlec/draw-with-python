@@ -9,7 +9,7 @@ from dwp.__main__ import main
 
 def test_every_topic_can_be_read(capsys):
     assert guide.topics()[0] == "start"
-    assert {"icons", "tiles", "gui", "shapes", "mobs", "worlds"} <= set(guide.topics())
+    assert {"icons", "tiles", "gui", "shapes", "mobs", "worlds", "letters"} <= set(guide.topics())
     for topic in guide.topics():
         assert main(["guide", topic]) == 0
         assert capsys.readouterr().out.startswith("# ")
@@ -39,9 +39,10 @@ def test_names_in_the_guide_exist(topic):
         "mobs": mobs,
         "skins": skins,
         "worlds": worlds,
+        "letters": dwp.letters,
     }
     for place, name in re.findall(
-        r"\b(dwp|ramps|gui|icons|tiles|mobs|skins|worlds)\.(\w+)", guide.read(topic)
+        r"\b(dwp|ramps|gui|icons|tiles|mobs|skins|worlds|letters)\.(\w+)", guide.read(topic)
     ):
         if (place, name) not in {("icons", "py"), ("gui", "py"), ("dwp", "minecraft"), ("mobs", "md")}:
             assert hasattr(places[place], name), f"{place}.{name}"

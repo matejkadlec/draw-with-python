@@ -40,6 +40,11 @@ def test_gui():
     matches(module.window(), "window")
 
 
+def test_title():
+    matches(example("title").title(), "title")
+    matches(example("title").small(), "title-small")
+
+
 def test_landscape():
     matches(example("landscape").landscape(), "landscape")
 
