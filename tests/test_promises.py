@@ -7,7 +7,7 @@ import pytest
 
 import dwp
 from dwp import ramps
-from dwp.minecraft import gui, icons, mobs, tiles
+from dwp.minecraft import gui, icons, mobs, skins, tiles
 
 STONE = tiles.stone(seed=1)
 BALL = dwp.relief(16, 16, lambda c: c.circle(8, 8, 5, 0.5), ramps.GOLD, "#1c1420", swell=4)
@@ -54,7 +54,7 @@ def test_input_stays_as_it_was(name):
 
 
 def public_functions():
-    for module in (dwp, tiles, icons, gui, mobs):
+    for module in (dwp, tiles, icons, gui, mobs, skins):
         for name, thing in vars(module).items():
             if inspect.isfunction(thing) and not name.startswith("_") and thing.__module__.startswith("dwp"):
                 yield f"{module.__name__}.{name}", thing

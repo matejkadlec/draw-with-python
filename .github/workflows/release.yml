@@ -43,7 +43,8 @@ jobs:
           uv venv /tmp/fresh
           uv pip install --python /tmp/fresh dist/*.whl
           /tmp/fresh/bin/dwp guide
-          /tmp/fresh/bin/dwp check "examples/*.png"
+          /tmp/fresh/bin/dwp check examples/icons.png examples/spells.png examples/tiles.png examples/window.png
+          /tmp/fresh/bin/dwp mob examples/stumpkeeper.geo.json examples/stumpkeeper.png
 
       - uses: actions/upload-artifact@v7
         with:

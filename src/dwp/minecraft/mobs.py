@@ -163,12 +163,19 @@ class Model:
             chain = self._chain(bone)
             for box in bone.boxes:
                 for name, corners, uv in unfold(bone, box):
-                    if any(box.rotation):
-                        corners = _turn(corners, box.rotation, box.turning_point)
-                    for link in chain:
-                        turned = np.add(link.rotation, pose.get(link.name, (0, 0, 0)))
-                        corners = _turn(corners, turned, link.pivot)
-                    yield Side(bone, box, name, corners, uv)
+                    yield Side(bone, box, name, _settle(corners, box, chain, pose), uv)
+
+    def solids(self) -> list[tuple[Box, NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]]:
+        """Every box as a solid on the resting mob: its middle, its three directions as rows, and half its size."""
+        found = []
+        for bone in self.bones.values():
+            chain = self._chain(bone)
+            for box in bone.boxes:
+                half = np.array(box.size, float) / 2
+                middle = (np.array(box.origin, float) + half) * (-1, 1, 1)
+                points = _settle(middle + np.concatenate([np.zeros((1, 3)), np.eye(3)]), box, chain, {})
+                found.append((box, points[0], points[1:] - points[0], half))
+        return found
 
     def _chain(self, bone: Bone) -> list[Bone]:
         """The bone, its parent, the parent's parent and so on."""
@@ -344,6 +351,15 @@ def _turn(
 def _whole(size: Sequence[float]) -> tuple[int, ...]:
     """A size as the texture is laid out for it: GeckoLib and Blockbench leave parts of pixels out."""
     return tuple(math.floor(part + 1e-6) for part in size)
+
+
+def _settle(points: NDArray[np.float64], box: Box, chain: list[Bone], pose: Pose) -> NDArray[np.float64]:
+    """Turn points of a box with the box, its bone and all the bones above."""
+    if any(box.rotation):
+        points = _turn(points, box.rotation, box.turning_point)
+    for link in chain:
+        points = _turn(points, np.add(link.rotation, pose.get(link.name, (0, 0, 0))), link.pivot)
+    return points
 
 
 def _box_regions(box: Box, mirror: bool) -> dict[str, tuple[float, float, float, float]]:
