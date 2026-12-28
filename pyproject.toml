@@ -1,0 +1,54 @@
+[project]
+name = "draw-with-python"
+version = "0.1.0.dev0"
+description = "Python library for drawing pixel art in code, made for Claude and other coding agents. Includes tools for Minecraft textures."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Matěj Kadlec" }]
+keywords = ["pixel-art", "minecraft", "textures", "procedural", "sprites"]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.1",
+    "pillow>=11",
+]
+
+[project.optional-dependencies]
+# Compiled drawing loops for big 3D scenes. Everything works without it, only slower.
+fast = ["numba>=0.63"]
+
+[project.scripts]
+dwp = "dwp.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/matejkadlec/draw-with-python"
+Issues = "https://github.com/matejkadlec/draw-with-python/issues"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "ruff>=0.14",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "dwp"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src"]
+# Code in documents is laid out by hand.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# `ruff format` takes care of line length; long comments are fine.
+ignore = ["E501"]
