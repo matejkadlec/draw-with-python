@@ -138,9 +138,9 @@ def test_a_post_that_reaches_under_the_world_is_bright_all_the_way():
     world.fill("stone", (0, 0, 0), (4, 1, 4))
     world.part("stone", (1, -3, 4.5), (0.5, 8, 1))
     quads = world.quads()
-    front = np.isclose(quads.corners[..., 2], 5.5).all(1)
-    assert front.sum() == 8
-    assert np.allclose(quads.shade[front], 0.8)
+    side = (quads.normals[:, 0] > 0.5) & (quads.corners[..., 1].max(1) <= 0)
+    assert side.sum() == 6  # three blocks down, half of it under the world and half in front of it
+    assert np.allclose(quads.shade[side], 0.62)
 
 
 def test_light_reaches_nine_steps_and_never_comes_from_below():
@@ -188,6 +188,10 @@ def test_land_follows_the_heights():
             assert column[level] == world.number("grass")
             assert (column[max(level - 2, 0) : level] == world.number("dirt")).all()
             assert (column[: max(level - 2, 0)] == world.number("stone")).all()
+    drawn = world.blocks.copy()
+    world.blocks[:] = 0
+    world.land(heights.astype(np.uint8), "grass", "dirt", "stone", soil=2)  # as from a picture
+    assert np.array_equal(world.blocks, drawn)
     world.blocks[:] = 0
     for below in (-1, -1e30):
         world.land(np.full((4, 6), below), "grass", "dirt", "stone")

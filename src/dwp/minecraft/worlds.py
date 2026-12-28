@@ -117,12 +117,12 @@ class World:
         width, height, depth = self.blocks.shape
         if not np.isfinite(heights).all():
             raise ValueError("heights has places without a finite number")
-        level = np.maximum(heights, -1).round().astype(int).T
+        level = np.maximum(np.asarray(heights, float), -1).round().T
         if level.shape != (width, depth):
             raise ValueError(f"heights is {level.shape[::-1]}, the world is {(depth, width)} from above")
         if level.size and level.max() >= height:
             raise ValueError(
-                f"heights go up to {level.max()}, but the highest place of the world is {height - 1}"
+                f"heights go up to {level.max():.0f}, but the highest place of the world is {height - 1}"
             )
         y = np.arange(height)[None, :, None]
         level = level[:, None, :]
