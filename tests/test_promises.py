@@ -24,6 +24,8 @@ CALLS = {
     "reduce_colors": lambda: dwp.reduce_colors(BALL, 2),
     "outline": lambda: dwp.outline(BALL, "#ff0000"),
     "drop_specks": lambda: dwp.drop_specks(STONE, 9),
+    "bevel": lambda: letters.bevel(BALL[..., 3] > 0, ramps.GOLD),
+    "extrude": lambda: dwp.extrude(BALL, 3),
     "recolor": lambda: dwp.recolor(BALL, ramps.GOLD, ramps.STEEL),
     "flip": lambda: dwp.flip(BALL),
     "mirror": lambda: dwp.mirror(BALL),

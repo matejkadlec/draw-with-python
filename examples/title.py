@@ -1,4 +1,4 @@
-"""A title in block letters: DRAW in worked stone with gold round it, WITH PYTHON below in wood.
+"""A title in block letters: DRAW in gold, WITH PYTHON below in wood.
 
 Run it with ``uv run python examples/title.py``. It writes ``title.png``, 1024 pixels wide, and ``title-small.png``, the
 same 64 pixels wide, beside this file.
@@ -49,7 +49,7 @@ def title(width=1024):
 
 def small():
     """For 64 pixels it is drawn anew, flat and without the second line: scaled down it would only be a blur."""
-    shape = letters.write("DRAW", 16, weight=4, spacing=1)
+    shape = letters.write("DRAW", 15, weight=4, spacing=1)
     drawn = letters.bevel(shape, dwp.ramp("#6a4418", "#e4b654", "#fff0c0", steps=5), vary=0)
     result = dwp.paste(dwp.blank(64, 20), drawn, (64 - drawn.shape[1]) // 2, 2)
     return dwp.outline(result, "#140e12")

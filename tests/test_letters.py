@@ -9,14 +9,16 @@ from dwp import letters, ramps
 ALL = [letter for letter in letters.known() if letter != "'"]
 
 
-@pytest.mark.parametrize(("height", "weight"), [(5, 1), (7, 1), (9, 2), (12, 3), (18, 4), (34, 9)])
+@pytest.mark.parametrize(
+    ("height", "weight"), [(5, 1), (7, 1), (8, 2), (9, 2), (11, 3), (12, 3), (15, 4), (18, 4), (34, 9)]
+)
 def test_every_letter_differs_from_every_other(height, weight):
     drawn = {letter: letters.write(letter, height, weight=weight) for letter in ALL}
     for one, two in itertools.combinations(ALL, 2):
         a, b = drawn[one], drawn[two]
         wide = max(a.shape[1], b.shape[1])
         a, b = (np.pad(m, ((0, 0), (0, wide - m.shape[1]))) for m in (a, b))
-        if {one, two} not in ({"0", "O"}, {"5", "S"}, {"2", "Z"}, {"I", "!"}, {".", ","}):
+        if {one, two} not in ({"0", "O"}, {"5", "S"}, {"2", "Z"}):
             assert (a != b).any(), f"{one} and {two} look the same"
 
 
@@ -39,7 +41,7 @@ def test_strokes_are_as_thick_as_asked_for():
 
 def test_openings_stay_open():
     """A O and R keep the hole that makes them, also when they are heavy."""
-    for height, weight in ((7, 1), (9, 2), (18, 5), (30, 9)):
+    for height, weight in ((7, 1), (9, 2), (18, 4), (30, 8)):
         for letter in "ABDOPQR0689":
             shape = letters.write(letter, height, weight=weight)
             picture = np.pad(dwp.colorize(np.ones(shape.shape), ramps.GOLD, ~shape), ((1, 1), (1, 1), (0, 0)))
@@ -48,6 +50,71 @@ def test_openings_stay_open():
                 letter,
                 height,
             )
+
+
+def test_no_size_or_spacing_fails():
+    for height in range(5, 80):
+        assert letters.write("A B!", height).shape[0] == height
+        assert letters.write(" A B ", height, spacing=3 * height).any()
+
+
+@pytest.mark.parametrize("height", range(5, 45))
+def test_every_weight_can_be_read(height):
+    """The dot stands apart from the stroke above it, bowls are smooth, a G is open, and an O has one hole."""
+    for weight in range(1, height * 3 // 11 + 1):
+        for letter in "!?":
+            shape = letters.write(letter, height, weight=weight)
+            assert (~shape.any(1)).any(), (letter, weight)
+        for letter, holes in {
+            "O": 1,
+            "Q": 1,
+            "D": 1,
+            "P": 1,
+            "A": 1,
+            "R": 1,
+            "B": 2,
+            "8": 2,
+            "G": 0,
+            "C": 0,
+        }.items():
+            assert closed(letters.write(letter, height, weight=weight)) == holes, (letter, weight)
+        for letter in "T+Y1AVWMHO":
+            shape = letters.write(letter, height, weight=weight)
+            stem = shape[height // 2 if letter != "Y" else -1]
+            if letter != "1":
+                assert np.array_equal(stem, stem[::-1]), (letter, weight)
+
+
+def closed(shape):
+    """How many separate places the strokes close in."""
+    left = np.pad(~shape, 1, constant_values=True)
+    count = -1  # what lies around the letter is no hole
+    while left.any():
+        reached = np.zeros_like(left)
+        reached[tuple(np.argwhere(left)[0])] = True
+        while True:
+            wider = reached.copy()
+            for axis in (0, 1):
+                for step in (-1, 1):
+                    wider |= np.roll(reached, step, axis)
+            wider &= left
+            if np.array_equal(wider, reached):
+                break
+            reached = wider
+        left &= ~reached
+        count += 1
+    return count
+
+
+@pytest.mark.parametrize(("height", "weight"), [(7, 1), (13, 3), (18, 4)])
+def test_shapes_stay_as_they_are(picture, height, weight):
+    """Exact to the pixel, since a stroke more or less makes another letter."""
+    lines = ("ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "0123456789", ".,:!?-+'/")
+    rows = [letters.write(text, height, weight=weight) for text in lines]
+    drawn = np.zeros((4 * (height + 2), max(row.shape[1] for row in rows)), bool)
+    for index, row in enumerate(rows):
+        drawn[index * (height + 2) :][:height, : row.shape[1]] = row
+    picture(dwp.colorize(drawn * 1.0, dwp.ramp("#ffffff", "#000000", steps=2)), f"letters-{height}", share=0)
 
 
 def test_words():
@@ -61,8 +128,13 @@ def test_words():
 def test_mistakes_are_named():
     with pytest.raises(ValueError, match="no letters # Ř"):
         letters.write("ŘEKA #1")
-    with pytest.raises(ValueError, match="lies between 1 and 5, not 7"):
-        letters.write("A", 18, weight=7)
+    with pytest.raises(ValueError, match="lies between 1 and 4, not 5"):
+        letters.write("A", 18, weight=5)
+    with pytest.raises(ValueError, match="spacing is 0 or more"):
+        letters.write("AB", 18, spacing=-1)
+    for sizes in ({"weight": 2.5}, {"height": 7.5}, {"spacing": 0.5}):
+        with pytest.raises(ValueError, match="whole numbers"):
+            letters.write("A B", **sizes)
     with pytest.raises(ValueError, match="5 pixels or more"):
         letters.write("A", 4)
 
@@ -85,6 +157,28 @@ def test_alphabet(picture):
     for index, row in enumerate(rows):
         drawn = dwp.paste(drawn, row, 0, 20 * index)
     picture(drawn, "alphabet")
+
+
+def test_strength_of_the_edges():
+    shape = np.ones((12, 12), bool)
+    ramp = dwp.ramp("#000000", "#ffffff", steps=64)
+    contrast = [
+        np.ptp(letters.bevel(shape, ramp, strength=strength, vary=0)[..., 0].astype(int))
+        for strength in (0, 1, 2)
+    ]
+    assert contrast[0] < contrast[1] < contrast[2]
+
+
+def test_extrude_takes_pictures_with_some_depth():
+    with pytest.raises(ValueError, match="takes a picture"):
+        dwp.extrude(letters.write("A"), 3)
+    for depth in (0, -2):
+        with pytest.raises(ValueError, match="over 0"):
+            dwp.extrude(dwp.blank(2, 2, "#ff0000"), depth)
+    faint = dwp.blank(2, 1, "#ff0000")
+    faint[0, 0, 3] = 25  # under a tenth is a hole, as in a Scene, and more is solid
+    faint[0, 1, 3] = 26
+    assert len(dwp.extrude(faint, 1)) == 2 + 4
 
 
 def test_extrude():

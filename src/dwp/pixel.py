@@ -54,7 +54,8 @@ def _around(mask: Mask, corners: bool) -> Mask:
 def outline(picture: Picture, color: Color, *, corners: bool = False, inside: bool = False) -> Picture:
     """Draw a line of one pixel around what is there, or on its own border with ``inside``.
 
-    ``corners`` closes the line over the corners too, which makes it look heavier.
+    ``corners`` closes the line over the corners too, which makes it look heavier. Half see-through pixels beside the
+    line, the soft edge of a picture from a ``Scene``, get its colour beneath them, so that nothing shines through.
     """
     solid = picture[..., 3] > 0
     line = (
@@ -64,6 +65,10 @@ def outline(picture: Picture, color: Color, *, corners: bool = False, inside: bo
     )
     result = picture.copy()
     result[line] = (*rgb(color), 255)
+    soft = _around(line, True) & solid & (picture[..., 3] < 255)
+    share = picture[soft][:, 3:] / 255
+    result[soft, :3] = np.round(picture[soft][:, :3] * share + np.array(rgb(color)) * (1 - share))
+    result[soft, 3] = 255
     return result
 
 

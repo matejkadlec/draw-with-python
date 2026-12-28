@@ -97,6 +97,10 @@ def extrude(picture: Picture, depth: float, *, back: float = 0.55) -> Quads:
     back. The walls have the colours of the pixels they belong to, ``back`` times as bright at their far end. Draw it with
     the picture itself as the texture.
     """
+    if picture.ndim != 3 or picture.shape[2] != 4:
+        raise ValueError("extrude takes a picture; colour a plain shape first, such as with letters.bevel")
+    if not depth > 0:
+        raise ValueError(f"the depth is over 0, not {depth}")
     solid = np.pad(picture[..., 3] >= _raster.SOLID, 1)
     height, width = picture.shape[:2]
     whole = [(0, height), (width, height), (width, 0), (0, 0)]

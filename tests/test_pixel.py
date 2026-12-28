@@ -37,6 +37,11 @@ def test_outline_outside_and_inside():
     around = dwp.outline(block, "#000000")
     assert (around[..., 3] > 0).sum() == 9 + 12
     assert (dwp.outline(block, "#000000", corners=True)[..., 3] > 0).sum() == 25
+    soft = block.copy()
+    soft[block[..., 3] > 0] = (255, 255, 255, 51)
+    lined = dwp.outline(soft, "#000000")
+    assert lined[2, 2].tolist() == [51, 51, 51, 255]  # nothing shines through beside the line
+    assert lined[3, 3].tolist() == [255, 255, 255, 51]
     within = dwp.outline(block, "#000000", inside=True)
     assert np.array_equal(within[..., 3], block[..., 3])
     assert (within[2:5, 2:5, 0] == 0).sum() == 8
