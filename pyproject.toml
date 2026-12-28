@@ -1,6 +1,6 @@
 [project]
 name = "draw-with-python"
-version = "0.1.0"
+version = "0.2.0"
 description = "Python library for drawing pixel art in code, made for Claude and other coding agents. Includes tools for Minecraft textures."
 readme = "README.md"
 license = "MIT"

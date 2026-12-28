@@ -95,14 +95,13 @@ Then what ran and passed, and what was not checked. End with a question only whe
 ## Releases
 
 1. In a pull request: raise `version` in `pyproject.toml` (then `uv lock`) and date the section in `CHANGELOG.md`.
-   The first release on PyPI also changes the install commands in `README.md` and `skills/draw-with-python/SKILL.md` from
-   the GitHub address to plain `draw-with-python`; PyPI keeps the README of each version as it was.
+   PyPI keeps the README of each version as it was.
 2. After the merge, `master` gets the tag. Claude's cloud sessions can't push tags, so there the command goes to Matěj:
 
    ```bash
    git fetch origin
-   git tag -a v0.1.1 -m "draw-with-python 0.1.1" origin/master
-   git push origin v0.1.1
+   git tag -a v0.2.0 -m "draw-with-python 0.2.0" origin/master
+   git push origin v0.2.0
    ```
 3. The tag starts `.github/workflows/release.yml`, which tests, builds and publishes to
    [PyPI](https://pypi.org/project/draw-with-python/). A version there can't be replaced, only followed by a new one.

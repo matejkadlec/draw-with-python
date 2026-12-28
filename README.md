@@ -23,10 +23,12 @@ no traced art.
 Python 3.12 or newer, on Linux or Windows. It needs only numpy and Pillow.
 
 ```bash
-pip install "git+https://github.com/matejkadlec/draw-with-python@v0.1.0"
+pip install draw-with-python
 # or, in a uv project
-uv add --dev "draw-with-python @ git+https://github.com/matejkadlec/draw-with-python@v0.1.0"
+uv add --dev draw-with-python
 ```
+
+With numba large scenes, such as landscapes, are drawn about ten times faster: `pip install "draw-with-python[fast]"`.
 
 ## Use
 

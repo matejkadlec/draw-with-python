@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-28)
+
+The first version on PyPI: things in space, from mobs to landscapes and titles.
 
 - `Scene` and `Quads`: textured faces in space, seen by a camera, with a depth buffer. In plain numpy, and seven to ten
   times faster with numba (`pip install "draw-with-python[fast]"`), with the same picture
