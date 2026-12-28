@@ -24,7 +24,11 @@ Mask = NDArray[np.bool_]
 
 
 class Face:
-    """One face of a box while it is painted. Its arrays have one entry per pixel of the texture, row by row."""
+    """One face of a box while it is painted. Its arrays have one entry per pixel of the texture, row by row.
+
+    A box with a place for each face and ``uv_rotation`` or negative sizes is painted as its texture lies, so moss may
+    hang sideways there.
+    """
 
     def __init__(self, side: Side, *, seed: int = 0) -> None:
         low, high = side.uv.min(0), side.uv.max(0)
@@ -46,8 +50,10 @@ class Face:
         self.normal = across / max(float(np.linalg.norm(across)), 1e-9)
         """Where the face looks."""
         self.upright = side.name not in ("top", "bottom")
-        wide, _, deep = side.box.size
+        wide, _, deep = (int(size + 1e-6) for size in side.box.size)
         starts = {"left": wide, "back": wide + deep, "right": 2 * wide + deep}
+        if side.box.mirror if side.box.mirror is not None else side.bone.mirror:
+            starts["left"], starts["right"] = starts["right"], starts["left"]
         self.around = self.x + starts.get(side.name, 0)
         """How far round the box, from the front on, so that a pattern can go round its corners."""
         self.tones = np.full((self.height, self.width), 0.5)
@@ -108,6 +114,9 @@ def paint(model: Model, *, shade: float = 1, seed: int = 0) -> Picture:
     """
     model.pack()
     width, height = model.texture
+    for side in model.sides():
+        if (side.uv.min(0) < 0).any() or (side.uv.max(0) > model.texture).any():
+            raise ValueError(f"a box of {side.bone.name} reaches out of the texture; mobs.check names it")
     texture = blank(width, height)
     sides = list(model.sides())
     solids = [solid for solid in model.solids() if solid[3].min() > 0]
@@ -195,7 +204,7 @@ def bricks(
 
     def painter(face: Face) -> None:
         up = face.straight[..., 1] if face.upright else face.straight[..., 2]
-        line = np.floor(-up).astype(int)
+        line = np.floor(1e-6 - up).astype(int)  # half a pixel must not fall between two rows by chance
         row, down = line // tall, line % tall
         along = face.around + row % 2 * (wide // 2)
         brick, across = along // wide, along % wide

@@ -23,6 +23,7 @@ def block(paint, size=(8, 10, 6), **options):
 
 
 def faces(model, seed=0):
+    model.pack()
     return {side.name: skins.Face(side, seed=seed) for side in model.sides()}
 
 
@@ -188,3 +189,79 @@ def test_a_flat_box_can_have_an_outline():
     model = block(leaf, (6, 6, 0))
     texture = skins.paint(model)
     assert (texture[..., 3] > 0).sum() == 2 * 21
+
+
+@pytest.mark.parametrize("mirror", [False, True])
+def test_the_way_round_a_box_has_no_gaps(mirror):
+    """Pixels that touch at a corner of the box follow each other on the way round, also on mirrored boxes."""
+    found = {n: f for n, f in faces(block(None, (5, 4, 3), mirror=mirror)).items() if f.upright}
+    whole = 2 * (5 + 3)
+    for name, other in (("front", "left"), ("left", "back"), ("back", "right"), ("right", "front")):
+        one, two = found[name], found[other]
+        away = np.linalg.norm(one.places[0, :, None] - two.places[0, None], axis=-1)
+        a, b = np.unravel_index(away.argmin(), away.shape)
+        assert abs(one.around[0, a] - two.around[0, b]) % (whole - 2) == 1
+
+
+def test_rows_of_bricks_are_even_on_half_pixels():
+    for height in (0, 0.5, 0.25, 1 / 3):
+        model = mobs.Model((64, 64))
+        model.bone("body").box((0, height, 0), (4, 12, 4))
+        front = faces(model)["front"]
+        skins.bricks(ramps.STONE, wear=0)(front)
+        lit = front.tones.max(1)
+        # the row under every joint is the lit upper edge of the next brick
+        assert np.flatnonzero(np.diff(lit) > 0.2).tolist() == [3, 7]
+
+
+@pytest.mark.parametrize("size", [(3, 0.5, 3), (0.4, 3, 3), (3.5, 4.2, 2.9), (0, 4, 0)])
+@pytest.mark.parametrize("name", PAINTERS)
+def test_parts_of_pixels_can_be_painted(name, size):
+    skins.paint(block(PAINTERS[name], size))
+
+
+def test_flat_boxes_with_single_faces_can_be_painted():
+    model = mobs.Model((32, 32))
+    box = model.bone("ear").box((0, 0, 0), (0, 6, 6), paint=skins.smooth(ramps.LEATHER))
+    box.uv = {name: {"uv": [8 * n % 24, 0], "uv_size": [6, 6]} for n, name in enumerate(mobs.FACES.values())}
+    box.uv["north"] = {"uv": [0, 20], "uv_size": [1, 6]}
+    assert (skins.paint(model)[..., 3] > 0).sum() == 2 * 36
+
+
+def test_a_place_outside_the_texture_is_named():
+    with pytest.raises(ValueError, match="a box of body reaches out of the texture"):
+        skins.paint(block(skins.smooth(ramps.STONE), uv=(50, 0)))
+
+
+def test_shade_follows_turned_boxes_and_ends_far_away():
+    def closeness(rotation, away):
+        model = mobs.Model((128, 64))
+        model.bone("body").box((-2, 0, -2), (4, 4, 4))
+        model.bones["body"].box((-1, 0, -2 - away), (2, 14, 2), rotation=rotation, pivot=(0, 0, -away))
+        side = next(side for side in model.sides() if side.name == "front")
+        return skins._closeness(skins.Face(side), model.solids()).mean()
+
+    model_close = closeness((0, 0, 0), 4)
+    assert model_close > 0.1
+    assert closeness((0, 0, 90), 4) < 0.6 * model_close  # it lies on its side now, out of the way
+    assert closeness((0, 0, 0), 30) == 0
+
+
+def test_a_crack_has_a_lit_lower_edge():
+    front = faces(block(None))["front"]
+    skins.smooth(ramps.STONE, vary=0, rim=0, tone=0.5)(front)
+    skins.crack([(1, 4), (6, 4)])(front)
+    assert front.tones[4, 3] < 0.25
+    assert front.tones[3, 3] == 0.5
+    assert front.tones[5, 3] == pytest.approx(0.6)
+
+
+def test_only_the_named_letters_glow():
+    colors = {"a": "#ffffff", "b": "#ffffff"}
+    model = block([skins.smooth(ramps.STONE), skins.pixels(["a.b"], colors, at=(1, 9), glow="a")])
+    model.bones["body"].box((-4, 0, -5), (8, 1, 2), paint=skins.smooth(ramps.STONE))
+    texture = skins.paint(model)
+    left, top = model.boxes[0].uv
+    row = texture[top + 6 + 9, left + 6 :, 0]
+    assert row[1] == 255
+    assert row[3] < 255

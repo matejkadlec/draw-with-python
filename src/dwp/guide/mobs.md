@@ -33,6 +33,14 @@ one, so that you can paint it anew: give its boxes a `paint`.
 **Places** are pixels, 16 to a block. y goes up from the ground at 0, the mob looks toward -z. "left" and "right" are its
 own. A player is 32 tall.
 
+**Turning a box:** `body.box(..., rotation=(0, 0, 10))` leans it by 10 degrees round its middle, or round its
+`pivot=(x, y, z)`. Angles are those of the file, for boxes, bones and poses alike: x -90 lifts a hanging arm forward,
+z 20 swings it to the mob's right, y turns it on the spot.
+
+**More for a box:** `inflate=0.25` makes it a little larger without a larger texture, as for a coat over the body.
+`mirror=True` turns its texture about, for the other hand. Two boxes with the same `uv` share their pixels, such as
+both legs: `right.uv = left.uv` after `model.pack()`. A size of 0 gives a flat one, for leaves, ears and cloth.
+
 **Painters:** `smooth` (worked stone, cloth, leather), `bricks`, `rubble` (broken rock), `wood` (bark, with rings at the
 ends), `crystal`. Over them: `moss`, `crack`, `pixels` (eyes, a mouth, a pattern). They take a ramp, so `smooth` with
 `ramps.LEATHER` is a boot. A `seed` for each keeps boxes from looking alike.
@@ -50,6 +58,10 @@ potling = mobs.view(model, texture, turn=30)
 body.boxes[0].paint = stripes
 dwp.sheet([potling, mobs.view(model, skins.paint(model), turn=30)], "out/stripes.png", tiled=False)
 ```
+
+A `Face` also knows its `name` ("front"), `width` and `height`, `x` and `y` of every pixel, whether it is `upright`, the
+`places` in space, and the `tones` painted so far, which you may change. `python -c "from dwp.minecraft import skins;
+help(skins.Face)"` lists it all. `skins.crack([(2, 1), (4, 5), (3, 9)], inside=ramps.FIRE)` takes points in pixels.
 
 What makes a mob good:
 
