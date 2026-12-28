@@ -19,41 +19,58 @@ from dwp.color import (
 from dwp.compare import changed, same
 from dwp.image import Picture, blank, crop, load, paste, save, scale, shrink, tile, trim
 from dwp.noise import Cells, cells, chance, grain, noise, noise_at
+from dwp.pixel import depth_inside, drop_specks, flip, mirror, outline, recolor, sprite
+from dwp.relief import relief
+from dwp.shape import Along, Around, Canvas, arc, bezier, smooth
 from dwp.tone import colorize, hollows, light, spread
 
 __version__ = version("draw-with-python")
 
 __all__ = [
+    "Along",
+    "Around",
+    "Canvas",
     "Cells",
     "Palette",
     "Picture",
+    "arc",
+    "bezier",
     "blank",
     "cells",
     "chance",
     "changed",
     "colorize",
     "crop",
+    "depth_inside",
     "dither_pattern",
+    "drop_specks",
     "find_palette",
+    "flip",
     "from_oklab",
     "grain",
     "hollows",
     "light",
     "load",
+    "mirror",
     "noise",
     "noise_at",
+    "outline",
     "paste",
     "ramp",
     "ramps",
     "read_palette",
+    "recolor",
     "reduce_colors",
+    "relief",
     "rgb",
     "same",
     "save",
     "scale",
     "shrink",
+    "smooth",
     "snap",
     "spread",
+    "sprite",
     "tile",
     "to_hex",
     "to_oklab",
