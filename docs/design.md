@@ -46,8 +46,8 @@ Consequences:
 ## 4. Decisions
 
 1. **Core needs only numpy and Pillow.** `pip install draw-with-python` works in all four places.
-2. **Vector shapes are drawn with Pillow** at a multiple of the size and averaged down. One backend, the same
-   picture everywhere.
+2. **Vector shapes are filled by our own few lines of numpy** at a multiple of the size and averaged down: exact, and
+   the same everywhere. Pillow's polygons, tried first, come out half a fine pixel too large on every side.
 3. **3D rendering has two paths with the same result:** a short numpy renderer that works everywhere, and a numba
    one that is chosen by itself when numba is installed (`draw-with-python[fast]`). Small things (a mob, an item
    model) are quick on numpy; big scenes want numba.
@@ -73,12 +73,14 @@ draw-with-python/
   src/dwp/
     image.py      blank, paste, tile, crop, scale, save, load
     color.py      hex, OKLab, ramps (with hue shift), .gpl palettes, snap, quantize, dither
+    ramps.py      ready ramps by material
     noise.py      integer hash, value noise 2D/3D, fractal, seamless, cells
     tone.py       tone maps to colours, light from a height map, contact shade
-    shape.py      paths, curves, fills, strokes, gradients (on Pillow)
+    shape.py      a canvas for polygons, circles, lines, curves and gradients, in tones
     relief.py     height map -> lit -> ramp -> outline
     pixel.py      sprites from text rows, outlines, clumps, cleanup
     sheet.py      review sheets, before/after, galleries
+    compare.py    telling whether two pictures are the same to the eye
     check.py      size, hard alpha, palette, colour count, darkest colour, seams
     render/       quads, camera, numpy and numba renderers, light, depth
     text/         our own block letters, 3D extrusion (logos)
@@ -153,7 +155,7 @@ The numbers are those of the GitHub issues. Sizes are rough; an L issue is split
 | --- | --- | --- | --- | --- |
 | 1 | Skeleton: uv project, `src/dwp`, numpy + Pillow, extra `fast`, ruff, pytest, CI on Ubuntu and Windows with Python 3.12 and 3.14, the `dwp` command | S | | CI is green on both systems |
 | 2 | Core: `image`, `color`, `noise`, `tone`, without OpenCV | M | 1 | reference pictures pass on both systems |
-| 3 | `shape`, `relief`, `pixel` on Pillow (the stand-in from the analysis as a start) | M | 2 | seven neutral sample icons are drawn and approved by eye |
+| 3 | `shape`, `relief`, `pixel` | M | 2 | seven neutral sample icons are drawn and approved by eye |
 | 4 | `sheet`, `check`, the `dwp` command, the picture-compare helper for tests | M | 2 | `dwp sheet` and `dwp check` work on Windows and Linux |
 | 5 | `minecraft.tiles` | M | 2 | ten sample tiles, each seamless by the check |
 | 6 | `minecraft.icons`, `minecraft.gui` | M | 3 | sample icons at 16, 18 and 22 px, a parchment window with a frame and tabs |
