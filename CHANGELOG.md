@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- `Scene` and `Quads`: textured faces in space, seen by a camera, with a depth buffer. In plain numpy, and about ten
+  times faster with numba (`pip install "draw-with-python[fast]"`), with the same picture
+- `tiles.as_block`: tiles shown on a block
+
 ## 0.1.0 (2026-12-28)
 
 The first version: 2D drawing and Minecraft textures.

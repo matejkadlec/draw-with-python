@@ -20,6 +20,9 @@ Ready ones: `stone`, `cobble`, `bricks`, `planks`, `dirt`, `grass`, `grass_side`
 `metal`. Over another tile: `with_ore`, `with_moss`, `with_cracks`. Another `ramp` makes another material.
 Rows, columns, boards and plates have to share the size evenly, such as 2 or 4 in 16 pixels.
 
+A tile that ends up on a block can be looked at as one:
+`dwp.sheet([tiles.as_block(top, side)], "out/block.png")`, with a third tile for its front.
+
 Ready ramps: `STEEL`, `IRON`, `GOLD`, `COPPER`, `BRONZE`, `STONE`, `SLATE`, `SAND`, `DIRT`, `CLAY`, `GRASS`, `MOSS`,
 `LEAVES`, `WOOD`, `PALE_WOOD`, `LEATHER`, `BONE`, `HIDE`, `PARCHMENT`, `RED_CLOTH`, `BLUE_CLOTH`, `WHITE_CLOTH`,
 `FIRE`, `ICE`, `ARCANE`, `NATURE`, `SHADOW`, `BLOOD`, `RUBY`, `SAPPHIRE`, `EMERALD`, `TOPAZ`, `AMETHYST`. Your own:

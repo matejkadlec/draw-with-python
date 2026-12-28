@@ -21,7 +21,7 @@ toward Minecraft textures: block tiles, item and spell icons, GUI parts, mob tex
 [uv](https://docs.astral.sh/uv/) manages Python and the packages. The same commands work on Linux, WSL and Windows.
 
 ```bash
-uv sync                       # set up, once and after pyproject.toml changes
+uv sync --all-extras          # set up, once and after pyproject.toml changes
 uv run pytest                 # tests
 uv run ruff check             # lint
 uv run ruff format            # format
