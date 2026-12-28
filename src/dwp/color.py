@@ -5,6 +5,7 @@ OKLab is a colour space in which equal steps look about equal. Ramps are built i
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,10 +24,12 @@ def rgb(color: Color) -> tuple[int, int, int]:
     """Read a colour as three numbers from 0 to 255."""
     if isinstance(color, str):
         digits = color.removeprefix("#")
-        if len(digits) != 6:
+        if not re.fullmatch("[0-9a-fA-F]{6}", digits):
             raise ValueError(f"{color!r} is not a colour like '#8dcfec'")
         return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
     red, green, blue = (int(part) for part in color)
+    if not all(0 <= part <= 255 for part in (red, green, blue)):
+        raise ValueError(f"{tuple(color)} is not a colour: its numbers go from 0 to 255")
     return red, green, blue
 
 
@@ -98,15 +101,17 @@ class Palette:
 
 def read_palette(path: str | Path) -> Palette:
     """Read a GIMP palette (``.gpl``), which Aseprite and LibreSprite write too."""
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    lines = Path(path).read_text(encoding="utf-8-sig").splitlines()
     if not lines or lines[0].strip() != "GIMP Palette":
         raise ValueError(f"{path} is not a GIMP palette")
+    # Aseprite adds a fourth number, the alpha, and says so in the head
+    numbers = 4 if any(line.strip() == "Channels: RGBA" for line in lines) else 3
     colors, names = [], []
     for line in lines[1:]:
-        parts = line.split(maxsplit=3)
-        if len(parts) >= 3 and all(part.isdigit() for part in parts[:3]):
-            colors.append([int(part) for part in parts[:3]])
-            names.append(parts[3].strip() if len(parts) > 3 else "")
+        parts = line.split(maxsplit=numbers)
+        if len(parts) >= numbers and all(part.isdigit() for part in parts[:numbers]):
+            colors.append(rgb([int(part) for part in parts[:3]]))
+            names.append(parts[numbers].strip() if len(parts) > numbers else "")
     if not colors:
         raise ValueError(f"{path} holds no colours")
     return Palette(np.array(colors, np.uint8), tuple(names))
@@ -126,13 +131,13 @@ def snap(picture: NDArray[np.uint8], palette: Palette | Ramp) -> NDArray[np.uint
     return result
 
 
-def find_palette(picture: NDArray[np.uint8], count: int, seed: int = 0) -> Ramp:
+def find_palette(picture: NDArray[np.uint8], count: int, *, seed: int = 0) -> Ramp:
     """The ``count`` colours that stand for the picture best, from dark to light."""
     seen, amount = np.unique(picture[picture[..., 3] > 0][:, :3], axis=0, return_counts=True)
     if len(seen) <= count:
         return seen[np.argsort(to_oklab(seen)[:, 0], kind="stable")]
     lab, weight = to_oklab(seen), amount.astype(float)
-    random = np.random.default_rng(seed)
+    random = np.random.default_rng(int(seed) % 2**32)
     centers = lab[[int(random.choice(len(lab), p=weight / weight.sum()))]]
     nearest = ((lab - centers[0]) ** 2).sum(-1)
     while len(centers) < count:  # start far apart: a colour is the likelier the worse it is covered so far
@@ -156,9 +161,11 @@ def _nearest(points: NDArray[np.float64], centers: NDArray[np.float64]) -> NDArr
     return (points @ centers.T * -2 + (centers**2).sum(1)).argmin(1)
 
 
-def reduce_colors(picture: NDArray[np.uint8], count: int, seed: int = 0) -> NDArray[np.uint8]:
+def reduce_colors(picture: NDArray[np.uint8], count: int, *, seed: int = 0) -> NDArray[np.uint8]:
     """Redraw the picture with its ``count`` best colours."""
-    return snap(picture, find_palette(picture, count, seed))
+    if not picture[..., 3].any():
+        return picture.copy()
+    return snap(picture, find_palette(picture, count, seed=seed))
 
 
 _DITHER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 - 15 / 32

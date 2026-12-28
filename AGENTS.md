@@ -21,7 +21,7 @@ toward Minecraft textures: block tiles, item and spell icons, GUI parts, mob tex
 [uv](https://docs.astral.sh/uv/) manages Python and the packages. The same commands work on Linux, WSL and Windows.
 
 ```bash
-uv sync --all-extras          # set up, once and after pyproject.toml changes
+uv sync                       # set up, once and after pyproject.toml changes
 uv run pytest                 # tests
 uv run ruff check             # lint
 uv run ruff format            # format
@@ -35,10 +35,11 @@ uv run dwp guide              # the drawing guide that ships with the library
 | `src/dwp/` | the library; nothing in it knows about Minecraft except the next row |
 | `src/dwp/minecraft/` | tiles, icons, GUI parts, mobs, block worlds |
 | `src/dwp/guide/` | how to draw with the library, shipped inside the package |
-| `examples/` | one script per sample picture, with its PNG beside it |
+| `examples/` | one script per sample picture, with its PNG beside it; `readme.py` enlarges them for the README |
 | `skills/` | the Claude skill that points to the guide |
 | `tests/` | tests, with their reference pictures in `tests/reference/` |
 | `docs/` | the design and the plan |
+| `CHANGELOG.md` | what changed for users, by version |
 
 ## Rules
 
@@ -48,7 +49,8 @@ uv run dwp guide              # the drawing guide that ships with the library
 2. **The core needs numpy and Pillow, nothing else.** Anything faster or heavier is an extra, and the library works
    without it. A new dependency needs a reason in `docs/design.md` and ready-made builds for Windows and Linux.
 3. **Pictures are plain numpy arrays:** RGBA, `uint8`, height x width x 4. Tone maps and height maps are `float`
-   arrays from 0 (dark) to 1 (light). Functions take arrays and return new ones; they don't change their input.
+   arrays from 0 (dark) to 1 (light). Functions take arrays and return new ones; they don't change their input. A seed, a switch and
+   every other option is given by name (`*` in the signature), so that options can be added later.
 4. **Same input, same picture.** Everything with chance takes a `seed`. No global random state, no clock.
 5. **Look at what you draw.** After a change that touches pictures, open the review sheet and look at it, large and
    at its real size. A green test does not say that a picture is good.
@@ -59,7 +61,9 @@ uv run dwp guide              # the drawing guide that ships with the library
 8. **The library takes a tool when a second picture needs it.** A one-off trick stays in the picture's script.
 9. **Names say what they do.** This is written for readers who see it for the first time: clear names, type hints, a
    docstring on what is public, no dense one-liners.
-10. **Public functions are a promise from v0.1.0 on.** A change that breaks callers goes into the changelog.
+10. **Public functions are a promise from v0.1.0 on.** What users notice goes into `CHANGELOG.md`; a change that breaks
+    callers is marked there.
+11. **The guide keeps up.** A new tool that agents should know gets its lines in `src/dwp/guide/`.
 
 ## Tests and pictures
 
@@ -75,8 +79,11 @@ uv run dwp guide              # the drawing guide that ships with the library
   through a pull request that closes its issue (`Closes #2`). One issue, one pull request.
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`.
 - Stage explicit paths and read `git diff --staged` before a commit. Secrets, scratch files and review sheets stay out.
-- Merge your own pull request once CI is green on both systems (squash). Leave it open when Matěj should decide
-  something first, and ask him.
+- **A second pair of eyes before the merge:** start a fresh review agent that has not seen the work, give it the pull
+  request and this file, and fix what it finds (bugs, broken promises, pictures that look wrong). This also holds for
+  changes that come from work on another project, such as Realmforge. Text and CI changes don't need it.
+- Merge your own pull request (squash) once that review has nothing serious open and CI is green on both systems. Leave
+  it open when Matěj should decide something first, and ask him.
 - Don't rewrite history on `master`, and don't discard uncommitted work you did not make.
 - Something worth doing that the pull request does not do becomes an issue.
 
@@ -84,3 +91,8 @@ uv run dwp guide              # the drawing guide that ships with the library
 
 Short and in plain words: what is different now, with the picture when there is one (before and after when it changed).
 Then what ran and passed, and what was not checked. End with a question only when something waits for him.
+
+## Releases
+
+Raise `version` in `pyproject.toml`, date the section in `CHANGELOG.md`, merge, then tag the merge commit `v<version>`.
+Projects pin that tag. The library is not on PyPI yet.

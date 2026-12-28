@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -9,15 +10,17 @@ import numpy as np
 from PIL import Image as PillowImage
 from PIL import ImageDraw, ImageFont
 
-from dwp.color import rgb
+from dwp.color import Color, rgb
+from dwp.compare import changed
 from dwp.image import Picture, blank, paste, save, scale, tile
 
 DARK, LIGHT, SHEET, TEXT = "#2c2f3a", "#dcd8d0", "#1b1c22", "#ffd100"
 GAP = 10
 
 
-def label(text: str, size: int = 16, color: str = TEXT) -> Picture:
-    """A line of text as a picture, for sheets."""
+def label(text: str, *, size: int = 16, color: Color = TEXT) -> Picture:
+    """A line of text as a picture, for sheets. Accents are left out, since the font does not know them all."""
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode() or "?"
     font = ImageFont.load_default(size)
     left, _, right, _ = font.getbbox(text)
     _, _, _, height = font.getbbox("Ag")  # the same for every text, so labels line up
@@ -72,23 +75,33 @@ def _card(picture: Picture, name: str, tiled: bool, large: int) -> Picture:
 
 
 def sheet(
-    pictures: Sequence[Picture],
+    pictures: Sequence[Picture] | Picture,
     path: str | Path | None = None,
     names: Sequence[str] | None = None,
+    *,
     tiled: Sequence[bool] | bool | None = None,
     large: int = 240,
     columns: int = 6,
 ) -> Picture:
     """A sheet with every picture enlarged, as a wall when it is a tile, and at one and two times its real size.
 
-    A picture without see-through pixels counts as a tile unless ``tiled`` says otherwise. ``large`` is about how
-    wide the enlarged picture gets. With ``path`` the sheet is saved too.
+    A picture without see-through pixels counts as a tile unless ``tiled`` says otherwise, for all of them or one by
+    one. ``large`` is about how wide the enlarged picture gets. With ``path`` the sheet is saved too.
     """
+    if isinstance(pictures, np.ndarray) and pictures.ndim == 3:
+        pictures = [pictures]
+    if len(pictures) == 0:
+        raise ValueError("a sheet needs at least one picture")
+    if isinstance(names, str):
+        names = [names]
     names = names or [f"{index + 1}" for index in range(len(pictures))]
     if tiled is None:
         tiled = [_is_tile(picture) for picture in pictures]
     elif isinstance(tiled, bool):
         tiled = [tiled] * len(pictures)
+    for what, given in (("names", names), ("tiled", tiled)):
+        if len(given) != len(pictures):
+            raise ValueError(f"{what} has {len(given)} entries for {len(pictures)} pictures")
     cards = [
         _card(picture, name, wall, large) for picture, name, wall in zip(pictures, names, tiled, strict=True)
     ]
@@ -101,17 +114,16 @@ def sheet(
 
 
 def before_after(
-    before: Picture, after: Picture, path: str | Path | None = None, large: int = 240
+    before: Picture, after: Picture, path: str | Path | None = None, *, large: int = 240
 ) -> Picture:
     """A sheet with both versions and, when they are of one size, the pixels that changed."""
     pictures, names = [before, after], ["before", "after"]
     if before.shape == after.shape:
-        from dwp.compare import changed
-
         marks = after.copy()
         marks[..., :3] = marks[..., :3] // 4
         marks[..., 3] = 255
         marks[changed(before, after)] = (255, 0, 90, 255)
         pictures.append(marks)
         names.append("changed")
-    return sheet(pictures, path, names, [_is_tile(before), _is_tile(after), False][: len(pictures)], large)
+    tiled = [_is_tile(before), _is_tile(after), False][: len(pictures)]
+    return sheet(pictures, path, names, tiled=tiled, large=large)

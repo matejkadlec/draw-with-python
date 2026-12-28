@@ -17,6 +17,21 @@ def test_sprite_from_text():
         dwp.sprite(["x"], {"r": "#ff0000"})
 
 
+def test_sprite_keeps_leading_spaces():
+    drawn = dwp.sprite(
+        """
+          r
+         rrr
+
+          r
+        """,
+        {"r": "#ff0000"},
+    )
+    assert (drawn[..., 3] > 0).astype(int).tolist() == [[0, 1, 0], [1, 1, 1], [0, 0, 0], [0, 1, 0]]
+    with pytest.raises(ValueError, match="at least one row"):
+        dwp.sprite("  ", {})
+
+
 def test_outline_outside_and_inside():
     block = dwp.paste(dwp.blank(7, 7), dwp.blank(3, 3, "#ffffff"), 2, 2)
     around = dwp.outline(block, "#000000")
@@ -51,6 +66,22 @@ def test_recolor_by_place_in_the_ramp():
         "#ff0000",
         "#123456",
     ]
+
+
+def test_drop_specks_across_the_edge():
+    drawn = dwp.blank(5, 5, "#404040")
+    drawn[2, 0, :3] = drawn[2, 4, :3] = 200
+    assert dwp.drop_specks(drawn)[2, 0, 0] == 0x40
+    assert np.array_equal(dwp.drop_specks(drawn, seamless=True), drawn)
+    assert (dwp.drop_specks(drawn, 3, seamless=True) == drawn[0, 0]).all()
+
+
+def test_drop_specks_keeps_alpha():
+    drawn = dwp.blank(3, 1, "#ffffff")
+    drawn[0, 1] = (10, 10, 10, 255)
+    drawn[0, [0, 2], 3] = 90
+    assert dwp.drop_specks(drawn, 1)[0, :, 3].tolist() == [90, 255, 90]
+    assert dwp.drop_specks(drawn)[0].tolist() == [[10, 10, 10, 90], [10, 10, 10, 255], [10, 10, 10, 90]]
 
 
 def test_drop_specks():

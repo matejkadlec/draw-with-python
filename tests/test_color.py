@@ -9,6 +9,10 @@ def test_reading_colors():
     assert dwp.to_hex((141, 207, 236)) == "#8dcfec"
     with pytest.raises(ValueError, match="not a colour"):
         dwp.rgb("#fff")
+    with pytest.raises(ValueError, match="from 0 to 255"):
+        dwp.rgb((300, -4, 0))
+    with pytest.raises(ValueError, match="is not a colour like"):
+        dwp.rgb("#zz1122")
 
 
 def test_oklab_there_and_back():
@@ -53,6 +57,24 @@ def test_palette_file(tmp_path):
     palette = dwp.read_palette(path)
     assert palette.names == ("Night", "Ember glow")
     assert palette.colors.tolist() == [[0, 0, 0], [255, 128, 0]]
+    path.write_text("nothing", encoding="utf-8")
+    with pytest.raises(ValueError, match="not a GIMP palette"):
+        dwp.read_palette(path)
+
+
+def test_palette_files_of_other_programs(tmp_path):
+    path = tmp_path / "other.gpl"
+    path.write_text("GIMP Palette\nChannels: RGBA\n#\n255 128 0 255\tEmber\n", encoding="utf-8-sig")
+    palette = dwp.read_palette(path)
+    assert palette.names == ("Ember",)
+    assert palette.colors.tolist() == [[255, 128, 0]]
+    path.write_text("GIMP Palette\n300 0 0 Too much\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="from 0 to 255"):
+        dwp.read_palette(path)
+
+
+def test_not_a_palette(tmp_path):
+    path = tmp_path / "none.gpl"
     path.write_text("nothing", encoding="utf-8")
     with pytest.raises(ValueError, match="not a GIMP palette"):
         dwp.read_palette(path)

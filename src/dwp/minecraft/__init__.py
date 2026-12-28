@@ -1,1 +1,1 @@
-"""What Minecraft pictures need: tiles for blocks, and later icons, GUI parts, mobs and block worlds."""
+"""What Minecraft pictures need: tiles for blocks, icons and GUI parts. Mobs and block worlds follow."""

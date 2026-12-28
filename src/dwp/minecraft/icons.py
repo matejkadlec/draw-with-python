@@ -10,14 +10,15 @@ import numpy as np
 
 from dwp import ramps
 from dwp.color import Color, Ramp, rgb
+from dwp.fields import noise
 from dwp.image import Picture, blank, paste
-from dwp.noise import noise
 from dwp.tone import colorize
 
 
 def ground(
     size: int,
     ramp: Ramp,
+    *,
     middle: tuple[float, float] | None = None,
     reach: float = 0.75,
     rays: int = 0,
@@ -36,22 +37,23 @@ def ground(
     away = np.hypot(x - middle_x, y - middle_y) / (size * reach)
     tones = np.clip(1 - away, 0, 1) * bright
     if rays:
-        beam = np.cos(np.arctan2(y - middle_y, x - middle_x) * rays) > 0
+        # turned a little, so that no pixel lies exactly on the edge of a beam
+        beam = np.cos((np.arctan2(y - middle_y, x - middle_x) + 0.013) * rays) > 0
         tones += np.where(beam, 0.07, -0.05) * np.clip(away * 3, 0, 1) * np.clip(1.4 - away, 0, 1)
-    tones += clouds * (noise(size, size, size / 4, seed, octaves=2, seamless=False) - 0.5)
+    tones += clouds * (noise(size, size, size / 4, seed=seed, octaves=2, seamless=False) - 0.5)
     return colorize(np.clip(tones, 0, bright), ramp, dither=0.25)
 
 
-def framed(icon: Picture, ramp: Ramp = ramps.BRONZE, cut_corners: bool = False) -> Picture:
+def framed(icon: Picture, ramp: Ramp = ramps.BRONZE, *, cut_corners: bool = False) -> Picture:
     """The icon in a frame of one pixel, lit from the upper left. The picture grows by 2 pixels each way.
 
     ``cut_corners`` takes the corners off, which sets one kind of icon apart from another at a glance.
     """
     height, width = icon.shape[:2]
     result = blank(width + 2, height + 2)
-    result[:] = (*ramp[len(ramp) // 2], 255)
     result[0, :-1], result[:-1, 0] = (*ramp[-2], 255), (*ramp[-2], 255)
     result[-1, 1:], result[1:, -1] = (*ramp[1], 255), (*ramp[1], 255)
+    result[0, -1] = result[-1, 0] = (*ramp[len(ramp) // 2], 255)
     result = paste(result, icon, 1, 1)
     if cut_corners:
         reach = max(2, (width + 2) // 8)
@@ -63,14 +65,14 @@ def framed(icon: Picture, ramp: Ramp = ramps.BRONZE, cut_corners: bool = False) 
     return result
 
 
-def in_slot(icon: Picture, slot: Picture | None = None, count: str = "") -> Picture:
+def in_slot(icon: Picture, *, slot: Picture | None = None, count: str | int = "") -> Picture:
     """How an item looks in an inventory slot, for judging it: 16 x 16 in a slot of 18 x 18."""
     from dwp.minecraft.gui import slot as make_slot
 
     height, width = icon.shape[:2]
     result = make_slot(width + 2, height + 2) if slot is None else slot
     result = paste(result, icon, (result.shape[1] - width) // 2, (result.shape[0] - height) // 2)
-    if count:
+    if str(count):
         digits = number(count)
         x, y = result.shape[1] - digits.shape[1] - 1, result.shape[0] - digits.shape[0] - 1
         result = paste(result, digits, x, y)
@@ -91,8 +93,9 @@ _DIGITS = {
 }
 
 
-def number(text: str, color: Color = "#ffffff", shadow: Color | None = "#2a2a2a") -> Picture:
+def number(text: str | int, *, color: Color = "#ffffff", shadow: Color | None = "#2a2a2a") -> Picture:
     """A small number of digits 3 x 5 pixels large, such as a count or a rank."""
+    text = str(text)
     unknown = set(text) - set(_DIGITS)
     if unknown:
         raise ValueError(f"only digits can be drawn, not {''.join(sorted(unknown))!r}")

@@ -1,6 +1,6 @@
 [project]
 name = "draw-with-python"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Python library for drawing pixel art in code, made for Claude and other coding agents. Includes tools for Minecraft textures."
 readme = "README.md"
 license = "MIT"
@@ -12,10 +12,6 @@ dependencies = [
     "numpy>=2.1",
     "pillow>=11",
 ]
-
-[project.optional-dependencies]
-# Compiled drawing loops for big 3D scenes. Everything works without it, only slower.
-fast = ["numba>=0.63"]
 
 [project.scripts]
 dwp = "dwp.__main__:main"

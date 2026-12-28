@@ -13,7 +13,7 @@ def brightness(picture):
 @pytest.mark.parametrize("size", [16, 18, 22, 32])
 def test_ground_is_bright_behind_the_subject(size):
     drawn = icons.ground(size, ramps.FIRE, rays=6, seed=1)
-    assert dwp.check(drawn, size, ramps.FIRE) == []
+    assert dwp.check(drawn, size, palette=ramps.FIRE) == []
     light = brightness(drawn)
     middle = light[size // 2 - 2 : size // 2 + 2, size // 2 - 2 : size // 2 + 2].mean()
     assert middle > np.mean([light[0, 0], light[0, -1], light[-1, 0], light[-1, -1]]) + 0.1
@@ -30,9 +30,25 @@ def test_frame_adds_a_line_and_keeps_the_icon():
     assert np.array_equal(cut[8:16, 8:16], drawn[8:16, 8:16])
 
 
+def test_frame_leaves_a_see_through_icon_open():
+    ball = dwp.relief(16, 16, lambda c: c.circle(8, 8, 5, 0.5), ramps.GOLD)
+    for cut in (False, True):
+        drawn = icons.framed(ball, cut_corners=cut)
+        assert (drawn[..., 3] == 0).sum() > 100
+        assert np.array_equal(drawn[5:13, 5:13], ball[4:12, 4:12])
+
+
+@pytest.mark.parametrize("rays", [2, 3, 6, 10])
+def test_no_pixel_lies_on_the_edge_of_a_ray(rays):
+    # the edge has to be clear, or the smallest difference between two systems would turn pixels
+    drawn = icons.ground(22, ramps.FIRE, rays=rays, clouds=0)
+    moved = icons.ground(22, ramps.FIRE, rays=rays, clouds=0, middle=(11 + 1e-9, 11 - 1e-9))
+    assert dwp.changed(drawn, moved).mean() < 0.005
+
+
 def test_item_in_its_slot():
     item = dwp.blank(16, 16, "#ff0000")
-    drawn = icons.in_slot(item, count="64")
+    drawn = icons.in_slot(item, count=64)
     assert drawn.shape == (18, 18, 4)
     assert drawn[2, 2].tolist() == [255, 0, 0, 255]
     assert (drawn == (255, 255, 255, 255)).all(-1).any()
@@ -69,7 +85,7 @@ def test_torn_parchment_loses_its_edge_only():
 
 
 def test_active_tab_is_lighter_and_open_on_top():
-    active, other = gui.tab(30, 18, True), gui.tab(30, 18, False)
+    active, other = gui.tab(30, 18, active=True), gui.tab(30, 18, active=False)
     assert brightness(active)[8, 15] > brightness(other)[8, 15]
     assert brightness(active)[0, 15] > 0.5 > brightness(other)[0, 15]
 

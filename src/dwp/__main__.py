@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import dwp
+from dwp import guide
 
 
 def _size(text: str) -> tuple[int, int]:
@@ -19,12 +20,26 @@ def _size(text: str) -> tuple[int, int]:
 
 
 def _files(paths: Sequence[Path]) -> list[Path]:
-    """The given pictures, and those inside given folders."""
+    """The given pictures, those inside given folders, and those that patterns like ``*.png`` stand for.
+
+    The shells of Windows hand such patterns over as they are.
+    """
     found: list[Path] = []
     for path in paths:
-        found += sorted(path.glob("*.png")) if path.is_dir() else [path]
-    if not found:
-        raise FileNotFoundError("no pictures there")
+        if path.is_dir():
+            here = path.glob("*.png")
+        elif any(sign in str(path) for sign in "*?[") and not path.exists():
+            if path.parent.is_dir():
+                here = path.parent.glob(path.name)
+            else:
+                here = Path(path.anchor).glob(str(path.relative_to(path.anchor)))
+            here = (match for match in here if match.is_file())
+        else:
+            here = [path]
+        pictures = sorted(here)
+        if not pictures:
+            raise FileNotFoundError(f"no pictures in {path}")
+        found += pictures
     return found
 
 
@@ -34,9 +49,10 @@ def _sheet(options: argparse.Namespace) -> int:
     if options.before:
         if len(pictures) != 1:
             raise ValueError("--before takes one picture to compare it with")
-        dwp.before_after(dwp.load(options.before), pictures[0], options.out, options.large)
+        dwp.before_after(dwp.load(options.before), pictures[0], options.out, large=options.large)
     else:
-        dwp.sheet(pictures, options.out, [path.stem for path in files], options.tiled, options.large)
+        names = [path.stem for path in files]
+        dwp.sheet(pictures, options.out, names, tiled=options.tiled, large=options.large)
     print(options.out)
     return 0
 
@@ -44,16 +60,33 @@ def _sheet(options: argparse.Namespace) -> int:
 def _check(options: argparse.Namespace) -> int:
     wrong = 0
     for path in _files(options.pictures):
-        problems = dwp.check(dwp.load(path), options.size, options.palette, options.most_colors, options.tile)
+        problems = dwp.check(
+            dwp.load(path),
+            options.size,
+            palette=options.palette,
+            most_colors=options.most_colors,
+            tile=options.tile,
+        )
         wrong += bool(problems)
         print(f"{path}: {'; '.join(problems) if problems else 'fine'}")
     return 1 if wrong else 0
+
+
+def _guide(options: argparse.Namespace) -> int:
+    # Windows consoles may not know every character of the text
+    sys.stdout.reconfigure(errors="replace") if hasattr(sys.stdout, "reconfigure") else None
+    print(guide.read(options.topic))
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dwp", description="Draw pixel art in code.")
     parser.add_argument("--version", action="version", version=f"draw-with-python {dwp.__version__}")
     commands = parser.add_subparsers(title="commands")
+
+    text = commands.add_parser("guide", help="how to draw with this library; read it first")
+    text.add_argument("topic", nargs="?", default="start", help=f"one of {', '.join(guide.topics())}")
+    text.set_defaults(run=_guide)
 
     sheet = commands.add_parser("sheet", help="show pictures large and at their real size in one picture")
     sheet.add_argument("pictures", nargs="+", type=Path, help="PNG files, or folders with them")
