@@ -40,6 +40,10 @@ def test_gui():
     matches(module.window(), "window")
 
 
+def test_landscape():
+    matches(example("landscape").landscape(), "landscape")
+
+
 def test_mob():
     module = example("mob")
     model = module.stumpkeeper()

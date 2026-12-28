@@ -13,6 +13,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from dwp import _raster
+from dwp.color import Color, rgb
 from dwp.image import Picture
 
 try:
@@ -68,6 +69,10 @@ class Quads:
         angle = np.radians(turn)
         turned = np.array([[np.cos(angle), 0, -np.sin(angle)], [0, 1, 0], [np.sin(angle), 0, np.cos(angle)]])
         return replace(self, corners=self.corners @ turned + np.array([x, y, z], float))
+
+    def scaled(self, factor: float) -> Quads:
+        """Larger or smaller, seen from the origin: 1 / 16 turns pixels into blocks."""
+        return replace(self, corners=self.corners * factor)
 
     def lit(self, light: Callable[[Numbers], ArrayLike]) -> Quads:
         """Shaded by ``light``, which gets the normals and gives a brightness for each face."""
@@ -183,6 +188,19 @@ class Scene:
         points = np.concatenate(parts, -1)[seen]
         triangles = points[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3, 7)
         self._draw(triangles, np.ascontiguousarray(texture), self._near, self._seen)
+
+    def fade(self, color: Color, start: float, end: float, *, most: float = 1) -> None:
+        """Let what was drawn so far take on ``color`` with the distance, as air does.
+
+        Up to ``start`` units from the camera nothing changes, from ``end`` on ``most`` of the colour is the new one.
+        """
+        if self.distance is None:
+            raise ValueError("only a camera with a distance knows what is far away")
+        drawn = self._seen[..., 3] > 0
+        away = self.distance / self._near[drawn]
+        share = np.clip((away - start) / max(end - start, 1e-9), 0, 1)[:, None] * most
+        mixed = self._seen[drawn, :3] * (1 - share) + np.array(rgb(color)) * share
+        self._seen[drawn, :3] = np.round(mixed)
 
     def picture(self) -> Picture:
         """What the camera has seen, on a see-through ground."""

@@ -90,7 +90,7 @@ draw-with-python/
       gui.py      nine-slice frames, parchment, tabs, slots
       mobs.py     boxes on bones, places on the texture, Bedrock geometry in and out, poses, views, checks
       skins.py    face painters and baked shade for mobs
-      world.py    block worlds: terrain, trees, parts of blocks, sky, air, drawn lines
+      worlds.py   block worlds: land, trees, plants, parts of blocks, light, sky, air
     guide/        the agent's guide as markdown, printed by `dwp guide`
     __main__.py   dwp sheet | check | mob | guide
   examples/       neutral samples, one script per picture, with its PNG
@@ -141,7 +141,7 @@ palette per project, no pure black, clumps of at least a few pixels, light from 
 | `book2.py`, `sheet.py`, `dragon.py` (generic parts) | `minecraft.gui` |
 | `stone.py` | `fields`, `tone`, `minecraft.tiles`, `minecraft.skins` |
 | `geo.py`, `rast.c` | `scene`, `minecraft.mobs` |
-| `world.py`, `bg.py`, `bg2.py` | `minecraft.world`, `scene` |
+| `world.py`, `bg.py`, `bg2.py` | `minecraft.worlds`, `scene` |
 | `letters.py`, `fonts.py` | `text` |
 | `check.py`, `sheet_*.py`, `show.py` | `checks`, `sheets` |
 | `logo*.py`, `icon.py`, `sentinel.py`, `chanter.py`, `astone.py`, scene parts of `bg.py` | stay Realmforge's (R2) |
@@ -176,7 +176,7 @@ Issues 3, 4 and 5 can run side by side, then 6, then 7.
 
 | # | Issue | Size | After | Done when |
 | --- | --- | --- | --- | --- |
-| 10 | `minecraft.world`: block worlds with light, air, lines and one palette | M | 8 | a neutral sample landscape at 960 × 540 |
+| 10 | `minecraft.worlds`: block worlds with light, air and plants | M | 8 | a neutral sample landscape at 960 × 540 |
 | 11 | `text`: block letters and 3D extrusion | M | 8 | a sample wordmark, large and at 64 px |
 
 **Realmforge's side.**

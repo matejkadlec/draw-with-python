@@ -344,3 +344,25 @@ def test_tiles_on_a_block(picture):
         assert columns.min() >= 1
         assert np.ptp(rows) > drawn.shape[0] * 0.9
     picture(np.concatenate([grass, dwp.paste(dwp.blank(96, 96), crate, 8, 8)], 1), "blocks")
+
+
+def test_scaled_and_moved():
+    quad = dwp.Quads([[(0, 16, 0), (32, 16, 0), (32, 0, 0), (0, 0, 0)]], [[(0, 0), (1, 0), (1, 1), (0, 1)]])
+    small = quad.scaled(1 / 16)
+    assert small.corners.max((0, 1)).tolist() == [2, 1, 0]
+    assert quad.corners.max() == 32  # the first one stays as it was
+    there = small.moved(5, 1, 2, turn=180)
+    assert np.allclose(there.corners[0], [(5, 2, 2), (3, 2, 2), (3, 1, 2), (5, 1, 2)])
+
+
+def test_fade_grows_with_the_distance():
+    scene = dwp.Scene(90, 10, target=(0, 0, 0), scale=3, distance=100, detail=1)
+    for index, z in enumerate((0, -100, -200)):  # 100, 200 and 300 units away from the camera
+        wide = (100 - z) / 100 * 10  # as wide on the picture as the one at the target
+        left = (index - 1.5) * wide
+        corners = [(left, wide, z), (left + wide, wide, z), (left + wide, -wide, z), (left, -wide, z)]
+        scene.add(dwp.Quads([corners], [[(0, 0), (1, 0), (1, 1), (0, 1)]]), dwp.blank(1, 1, "#000000"))
+    scene.fade("#c86432", 100, 300, most=0.8)
+    assert scene.picture()[5, [15, 45, 75], :3].tolist() == [[0, 0, 0], [80, 40, 20], [160, 80, 40]]
+    with pytest.raises(ValueError, match="camera with a distance"):
+        dwp.Scene(8, 8).fade("#ffffff", 1, 2)

@@ -3,6 +3,8 @@
 Draw pixel art in code. Made for Claude and other coding agents, and usable by people. It is general, but leans toward
 Minecraft textures.
 
+![A landscape of blocks](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/landscape.png)
+
 ![Item icons](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/icons.png)
 
 ![Block tiles](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/tiles.png)
@@ -48,7 +50,7 @@ The guide comes with the package:
 
 ```bash
 dwp guide            # how to work, and what makes a picture good
-dwp guide icons      # or tiles, mobs, gui, shapes
+dwp guide icons      # or tiles, mobs, worlds, gui, shapes
 dwp sheet *.png      # a review sheet of finished pictures
 dwp check *.png --size 16 --palette my.gpl
 dwp mob mob.geo.json mob.png   # a Minecraft mob from all sides, with what is wrong with it
@@ -59,7 +61,7 @@ or tell it to install the library and read `python -m dwp guide`.
 
 ## What comes next
 
-Block landscapes and 3D letters: see the
+3D letters: see the
 [issues](https://github.com/matejkadlec/draw-with-python/issues) and [the design](https://github.com/matejkadlec/draw-with-python/blob/master/docs/design.md).
 
 ## License

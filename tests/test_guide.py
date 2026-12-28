@@ -9,7 +9,7 @@ from dwp.__main__ import main
 
 def test_every_topic_can_be_read(capsys):
     assert guide.topics()[0] == "start"
-    assert {"icons", "tiles", "gui", "shapes", "mobs"} <= set(guide.topics())
+    assert {"icons", "tiles", "gui", "shapes", "mobs", "worlds"} <= set(guide.topics())
     for topic in guide.topics():
         assert main(["guide", topic]) == 0
         assert capsys.readouterr().out.startswith("# ")
@@ -28,7 +28,7 @@ def test_the_start_names_every_topic():
 @pytest.mark.parametrize("topic", guide.topics())
 def test_names_in_the_guide_exist(topic):
     import dwp
-    from dwp.minecraft import gui, icons, mobs, skins, tiles
+    from dwp.minecraft import gui, icons, mobs, skins, tiles, worlds
 
     places = {
         "dwp": dwp,
@@ -38,8 +38,11 @@ def test_names_in_the_guide_exist(topic):
         "tiles": tiles,
         "mobs": mobs,
         "skins": skins,
+        "worlds": worlds,
     }
-    for place, name in re.findall(r"\b(dwp|ramps|gui|icons|tiles|mobs|skins)\.(\w+)", guide.read(topic)):
+    for place, name in re.findall(
+        r"\b(dwp|ramps|gui|icons|tiles|mobs|skins|worlds)\.(\w+)", guide.read(topic)
+    ):
         if (place, name) not in {("icons", "py"), ("gui", "py"), ("dwp", "minecraft"), ("mobs", "md")}:
             assert hasattr(places[place], name), f"{place}.{name}"
 
