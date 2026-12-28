@@ -59,6 +59,7 @@ dwp.sheet([picture], "out/sheet.png", ["blade"])
 
 ## More
 
-`dwp guide tiles`, `dwp guide icons`, `dwp guide gui` and `dwp guide shapes` go into one kind of picture each.
+`dwp guide tiles`, `dwp guide icons`, `dwp guide mobs`, `dwp guide gui` and `dwp guide shapes` go into one kind of
+picture each.
 For things in space there is `dwp.Scene`, a camera that sees textured faces: `python -c "import dwp; help(dwp.Scene)"`.
 Every function explains itself: `python -c "import dwp; help(dwp.relief)"`.

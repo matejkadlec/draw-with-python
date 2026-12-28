@@ -7,6 +7,8 @@ Minecraft textures.
 
 ![Block tiles](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/tiles.png)
 
+![A mob, model and texture](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/mob.png)
+
 ![A window with spell icons](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/window.png)
 
 Every picture here comes from a script in [`examples/`](https://github.com/matejkadlec/draw-with-python/tree/master/examples), drawn by Claude with this library. No image generator,
@@ -46,9 +48,10 @@ The guide comes with the package:
 
 ```bash
 dwp guide            # how to work, and what makes a picture good
-dwp guide icons      # or tiles, gui, shapes
+dwp guide icons      # or tiles, mobs, gui, shapes
 dwp sheet *.png      # a review sheet of finished pictures
 dwp check *.png --size 16 --palette my.gpl
+dwp mob mob.geo.json mob.png   # a Minecraft mob from all sides, with what is wrong with it
 ```
 
 **With Claude:** copy [`skills/draw-with-python`](https://github.com/matejkadlec/draw-with-python/blob/master/skills/draw-with-python/SKILL.md) into your project's `.claude/skills/`,
@@ -56,7 +59,7 @@ or tell it to install the library and read `python -m dwp guide`.
 
 ## What comes next
 
-Mob models with their textures, block landscapes and 3D letters: see the
+Block landscapes and 3D letters: see the
 [issues](https://github.com/matejkadlec/draw-with-python/issues) and [the design](https://github.com/matejkadlec/draw-with-python/blob/master/docs/design.md).
 
 ## License

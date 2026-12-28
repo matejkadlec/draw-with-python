@@ -6,6 +6,8 @@
   times faster with numba (`pip install "draw-with-python[fast]"`), with the same picture
 - `dwp.minecraft.mobs`: models of boxes on bones, read and written as Bedrock geometry (GeckoLib, Blockbench), with a
   place on the texture for every box, poses, views from all sides and checks. `dwp mob` shows a finished one
+- `dwp.minecraft.skins`: painters for mobs that work on the model, over the edges of its boxes: `smooth`, `bricks`,
+  `rubble`, `wood`, `crystal`, over them `moss`, `crack` and `pixels`, with baked shade. The guide has a topic `mobs`
 - `tiles.as_block`: tiles shown on a block
 
 ## 0.1.0 (2026-12-28)
