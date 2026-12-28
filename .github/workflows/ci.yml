@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.12", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+
+      # Without the extras first: the library has to work on numpy and Pillow alone
+      - name: Tests, core only
+        run: |
+          uv sync --locked
+          uv run --no-sync pytest
+
+      - name: Tests, with the extras
+        run: |
+          uv sync --locked --all-extras
+          uv run --no-sync pytest
+
+      - name: Lint and format
+        run: |
+          uv run --no-sync ruff check
+          uv run --no-sync ruff format --check
+
+  install:
+    name: pip install, no uv
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install from the checkout and run the command
+        run: |
+          pip install .
+          dwp --version
+          python -m dwp --version
