@@ -172,7 +172,7 @@ Issues 3, 4 and 5 can run side by side, then 6, then 7.
 | 9 | `minecraft.mobs`: boxes, bones, places on the texture, Bedrock geometry, poses, views, checks, `dwp mob` | M | 8 | reading and writing a `geo.json` keeps its bones, pivots and everything the library doesn't know |
 | 21 | `minecraft.skins`: face painters, baked shade, the guide's topic `mobs` | M | 5, 9 | a neutral sample mob: texture, `geo.json`, review sheet |
 
-**v0.3: scenes and letters.**
+**v0.3: scenes and letters.** Both came out together, as version 0.2.0.
 
 | # | Issue | Size | After | Done when |
 | --- | --- | --- | --- | --- |
