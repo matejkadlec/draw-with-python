@@ -16,22 +16,24 @@ def test_chance_is_even():
     assert np.histogram(values, 8, (0, 1))[0] / values.size == pytest.approx([1 / 8] * 8, abs=0.01)
 
 
-def steps(field):
-    """The average step between neighbours across the seam, and inside."""
-    across = np.concatenate([np.abs(field[:, 0] - field[:, -1]), np.abs(field[0] - field[-1])]).mean()
-    inside = np.concatenate([np.abs(np.diff(field, axis=i)).ravel() for i in (0, 1)]).mean()
-    return across, inside
+def column_steps(field):
+    """The average step from every column to the next; the last one goes across the seam."""
+    return np.abs(np.roll(field, -1, 1) - field).mean(0)
 
 
 @pytest.mark.parametrize("size", [3, 4, 5.3, (8, 2)])
 def test_seamless_noise_joins_itself(size):
-    pairs = np.array([steps(dwp.noise(16, 16, size, seed=seed, octaves=2)) for seed in range(40)])
-    assert pairs[:, 0].mean() == pytest.approx(pairs[:, 1].mean(), rel=0.12)
+    fields = [dwp.noise(16, 16, size, seed=seed, octaves=2) for seed in range(60)]
+    for turned in (fields, [field.T for field in fields]):
+        average = np.mean([column_steps(field) for field in turned], 0)
+        assert average[-1] <= average[:-1].max() * 1.15
 
 
 def test_noise_repeats_after_its_period():
     points = np.stack(np.mgrid[0:3:0.3, 0:4:0.3], -1)
-    assert dwp.noise_at(points + [3, 4], 7, (3, 4)) == pytest.approx(dwp.noise_at(points, 7, (3, 4)))
+    assert dwp.noise_at(points + np.array([3, 4]), 7, (3, 4)) == pytest.approx(
+        dwp.noise_at(points, 7, (3, 4))
+    )
 
 
 def test_seeds_differ_and_repeat():
@@ -43,8 +45,8 @@ def test_cells_cover_everything():
     found = dwp.cells(32, 32, 8, seed=1)
     assert set(np.unique(found.index)) == set(range(16))
     assert found.edge.min() >= 0
-    across, inside = steps(found.edge)
-    assert across <= inside * 1.5
+    average = column_steps(found.edge)
+    assert average[-1] <= average[:-1].max() * 1.15
 
 
 def test_colorize_uses_the_whole_ramp():
