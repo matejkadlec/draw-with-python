@@ -27,7 +27,7 @@ def _whole(shape: tuple[int, ...]) -> Callable[[], Numbers]:
     return lambda: np.zeros(shape)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Quads:
     """Flat faces with four corners each, and what part of a texture lies on them.
 
@@ -49,6 +49,8 @@ class Quads:
         if uv.shape != (len(corners), 4, 2) or shade.shape != (len(corners), 4):
             raise ValueError(f"{len(corners)} faces, but uv is {uv.shape} and shade is {shade.shape}")
         for name, value in (("corners", corners), ("uv", uv), ("shade", shade)):
+            if not np.isfinite(value).all():
+                raise ValueError(f"{name} holds numbers that are not finite")
             object.__setattr__(self, name, value)
 
     def __len__(self) -> int:
@@ -57,8 +59,8 @@ class Quads:
     @property
     def normals(self) -> Numbers:
         """Where each face looks: n arrows of length 1."""
-        first = self.corners[:, 0]
-        across = np.cross(self.corners[:, 3] - first, self.corners[:, 1] - first)
+        a, b, c, d = np.moveaxis(self.corners, 1, 0)
+        across = np.cross(d - b, c - a)  # the diagonals, so that a corner may be there twice
         return across / np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-12)
 
     def moved(self, x: float = 0, y: float = 0, z: float = 0, *, turn: float = 0) -> Quads:
@@ -105,8 +107,10 @@ class Scene:
         detail: int = 3,
         fast: bool | None = None,
     ) -> None:
-        if distance is not None and distance <= 0:
+        if distance is not None and not distance > 0:
             raise ValueError("the camera needs a distance above 0")
+        if min(width, height, detail) < 1 or not scale > 0:
+            raise ValueError("width, height, detail and scale have to be above 0")
         if fast and _raster_fast is None:
             raise ImportError('the fast renderer needs numba: pip install "draw-with-python[fast]"')
         self.width, self.height, self.detail = width, height, detail
@@ -125,7 +129,7 @@ class Scene:
         """Places on the enlarged picture, how near they are, and by what a texture shrinks there."""
         right, up, back = np.moveaxis((points - self.target) @ self._axes.T, -1, 0)
         if self.distance is None:
-            size, near = np.ones_like(back), back * 1e-3
+            size, near = np.ones_like(back), back * self.scale * 1e-3
         else:
             size = self.distance / np.maximum(self.distance - back, 1e-9)
             near = size
@@ -134,8 +138,14 @@ class Scene:
         y = self.height * self.detail / 2 - up * size * zoom
         return np.stack([x, y], -1), near, size
 
+    def _back(self, points: Numbers) -> Numbers:
+        """How far points lie toward the camera from the target."""
+        return (points - self.target) @ self._axes[2]
+
     def place(self, x: float, y: float, z: float) -> tuple[float, float]:
-        """Where a point in space lies on the picture, in pixels."""
+        """Where a point in space lies on the picture, in pixels. It has to lie in front of the camera."""
+        if self.distance is not None and self._back(np.array([x, y, z], float)) >= self.distance:
+            raise ValueError(f"{x}, {y}, {z} lies behind the camera")
         spot, _, _ = self._project(np.array([x, y, z], float))
         return float(spot[0]) / self.detail, float(spot[1]) / self.detail
 
@@ -143,17 +153,21 @@ class Scene:
         """Draw the faces with their texture, behind what is nearer already.
 
         Texture pixels with an alpha under 10 % are holes, all others are solid. Of two faces in one place the first one
-        stays. A face that reaches behind the camera is left out.
+        stays. A face is left out when it reaches behind the camera, or closer to it than 2 % of the distance.
         """
+        texture = np.asarray(texture)
+        if texture.dtype != np.uint8 or texture.ndim != 3 or texture.shape[2] != 4 or texture.size == 0:
+            raise ValueError(
+                f"a texture is height x width x 4 of uint8, not {texture.shape} of {texture.dtype}"
+            )
         if len(quads) == 0:
             return
         spot, near, size = self._project(quads.corners)
         seen = np.ones(len(quads), bool)
         if self.distance is not None:
-            back = (quads.corners - self.target) @ self._axes[2]
-            seen = (back < self.distance * 0.98).all(1)
+            seen = (self._back(quads.corners) < self.distance * 0.98).all(1)
         # a hair inside the face's part of the texture, so that its border never shows what lies beside it
-        uv = quads.uv + (quads.uv.mean(1, keepdims=True) - quads.uv) * 2e-4
+        uv = quads.uv + np.clip((quads.uv.mean(1, keepdims=True) - quads.uv) * 2e-4, -1e-3, 1e-3)
         # along a face on the picture, only what is divided by the distance changes evenly
         parts = [
             spot,
@@ -168,11 +182,14 @@ class Scene:
 
     def picture(self) -> Picture:
         """What the camera has seen, on a see-through ground."""
-        blocks = (self.height, self.detail, self.width, self.detail)
-        solid = self._seen[..., 3] > 0
-        share = solid.reshape(blocks).mean((1, 3))
-        total = (self._seen[..., :3] * solid[..., None].astype(float)).reshape(*blocks, 3).mean((1, 3))
+        total = np.zeros((self.height, self.width, 3), np.int32)
+        solid = np.zeros((self.height, self.width), np.int32)
+        for down in range(self.detail):
+            for across in range(self.detail):
+                part = self._seen[down :: self.detail, across :: self.detail]
+                total += part[..., :3]  # black where nothing was drawn
+                solid += part[..., 3] > 0
         result = np.zeros((self.height, self.width, 4), np.uint8)
-        result[..., :3] = np.round(total / np.maximum(share, 1e-9)[..., None])
-        result[..., 3] = np.round(share * 255)
+        result[..., :3] = np.round(total / np.maximum(solid, 1)[..., None])
+        result[..., 3] = np.round(solid * (255 / self.detail**2))
         return result

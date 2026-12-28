@@ -6,16 +6,30 @@ import math
 
 import numba
 
-from dwp._raster import EDGE, NEAR_STEP, SOLID
+from dwp._raster import EDGE, NEAR_START, NEAR_STEP, SOLID
 
 
-@numba.njit(cache=True)
 def draw(triangles, texture, near, seen) -> None:
+    """Draw into ``near`` and ``seen``, as ``_raster.draw`` does."""
+    # given along, since the kept machine code would not notice when they change
+    _draw(triangles, texture, near, seen, EDGE, NEAR_STEP, NEAR_START, SOLID)
+
+
+def _translated(function):
+    """The function as machine code, kept for the next run where numba finds a folder it may write to."""
+    try:
+        return numba.njit(cache=True)(function)
+    except RuntimeError:
+        return numba.njit(function)
+
+
+@_translated
+def _draw(triangles, texture, near, seen, edge, near_step, near_start, solid) -> None:
     height, width = near.shape
     for index in range(len(triangles)):
         a, b, c = triangles[index, 0], triangles[index, 1], triangles[index, 2]
         area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-        if not abs(area) > EDGE:
+        if not abs(area) > edge:
             continue
         left = int(min(max(math.floor(min(a[0], b[0], c[0])), 0), width))
         right = int(min(max(math.ceil(max(a[0], b[0], c[0])), 0), width))
@@ -27,9 +41,9 @@ def draw(triangles, texture, near, seen) -> None:
                 of_c = ((b[0] - a[0]) * from_a_y - (b[1] - a[1]) * from_a_x) / area
                 of_b = (from_a_x * (c[1] - a[1]) - from_a_y * (c[0] - a[0])) / area
                 of_a = 1 - of_b - of_c
-                if of_a < -EDGE or of_b < -EDGE or of_c < -EDGE:
+                if of_a < -edge or of_b < -edge or of_c < -edge:
                     continue
-                depth = round((a[2] * of_a + b[2] * of_b + c[2] * of_c) / NEAR_STEP) * NEAR_STEP
+                depth = round((a[2] * of_a + b[2] * of_b + c[2] * of_c) / near_step + near_start) * near_step
                 if not depth > near[y, x]:
                     continue
                 size = a[3] * of_a + b[3] * of_b + c[3] * of_c
@@ -37,7 +51,7 @@ def draw(triangles, texture, near, seen) -> None:
                 v = math.floor((a[5] * of_a + b[5] * of_b + c[5] * of_c) / size)
                 u = int(min(max(u, 0), texture.shape[1] - 1))
                 v = int(min(max(v, 0), texture.shape[0] - 1))
-                if texture[v, u, 3] < SOLID:
+                if texture[v, u, 3] < solid:
                     continue
                 shade = (a[6] * of_a + b[6] * of_b + c[6] * of_c) / size
                 near[y, x] = depth

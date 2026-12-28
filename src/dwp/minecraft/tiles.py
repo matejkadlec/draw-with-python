@@ -329,12 +329,7 @@ def with_cracks(tile: Picture, *, seed: int = 0, count: int = 2, color: Color | 
 
 
 def as_block(
-    top: Picture,
-    side: Picture | None = None,
-    front: Picture | None = None,
-    *,
-    size: int = 96,
-    turn: float = 45,
+    top: Picture, side: Picture | None = None, front: Picture | None = None, *, size: int = 96
 ) -> Picture:
     """The tiles on a block, seen from above at a corner: its front to the left, its side to the right.
 
@@ -342,7 +337,7 @@ def as_block(
     """
     side = top if side is None else side
     front = side if front is None else front
-    scene = Scene(size, size, scale=size / 1.62, turn=turn, tilt=30)
+    scene = Scene(size, size, scale=size / 1.62, turn=45, tilt=30)
     a, b = -0.5, 0.5
     faces = (
         (top, 1.0, [(a, b, a), (b, b, a), (b, b, b), (a, b, b)]),

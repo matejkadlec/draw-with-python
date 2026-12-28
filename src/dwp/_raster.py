@@ -12,6 +12,8 @@ from numpy.typing import NDArray
 
 NEAR_STEP = 2e-6
 """Depths closer than this count as one, so that two faces in one place don't fight over their pixels."""
+NEAR_START = 0.2718
+"""Where the first step begins: at an odd place, since depths like 1/8 would lie just between two steps otherwise."""
 EDGE = 1e-9
 """How far outside a triangle a pixel's middle may lie, or thin gaps would open between neighbours."""
 SOLID = 26
@@ -36,12 +38,18 @@ def draw(
     good = np.flatnonzero((np.abs(area) > EDGE) & (right > left) & (bottom > top))
     if len(good) == 0:
         return
-    triangles, area = triangles[good], area[good]
-    left, right, top, bottom = left[good], right[good], top[good], bottom[good]
+    # so many rows at once that they fit into memory, even when the triangles are very tall
+    rows = np.cumsum((bottom - top)[good]) // AT_ONCE
+    for part in np.split(good, np.flatnonzero(np.diff(rows)) + 1):
+        _rows(
+            triangles[part], area[part], left[part], right[part], top[part], bottom[part], texture, near, seen
+        )
 
-    # every row of every triangle's box, then every pixel of every row
+
+def _rows(triangles, area, left, right, top, bottom, texture, near, seen) -> None:
+    """Every row of every triangle's box, then every pixel of every row."""
     tall = bottom - top
-    owner = np.repeat(np.arange(len(good)), tall)
+    owner = np.repeat(np.arange(len(tall)), tall)
     y = np.arange(len(owner)) - np.repeat(np.cumsum(tall) - tall, tall) + top[owner]
     start, end = _spans(triangles, area, owner, y, left, right)
     filled = end > start
@@ -87,7 +95,7 @@ def _batch(triangles, area, owner, y, start, end, texture, near, seen) -> None:
 
     inside = np.flatnonzero((of_a >= -EDGE) & (of_b >= -EDGE) & (of_c >= -EDGE))
     place = (y * near.shape[1] + x)[inside]
-    depth = np.round(at(2, inside) / NEAR_STEP) * NEAR_STEP
+    depth = np.round(at(2, inside) / NEAR_STEP + NEAR_START) * NEAR_STEP
     nearer = depth > near.ravel()[place]
     inside, place, depth = inside[nearer], place[nearer], depth[nearer]
 

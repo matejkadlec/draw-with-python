@@ -135,6 +135,78 @@ def test_shade_and_light():
     assert np.allclose(upright().moved(turn=180).lit(lambda normals: 0.5 + 0.5 * normals[:, 2]).shade, 0)
 
 
+def test_two_equal_faces_at_once(fast):
+    both = dwp.join_quads([upright(), dwp.Quads(upright().corners, upright().uv + np.array([2, 0]))])
+    pair = np.concatenate([dwp.blank(2, 2, "#ff0000"), dwp.blank(2, 2, "#0000ff")], 1)
+    scene = dwp.Scene(8, 8, turn=20, tilt=10, distance=50, fast=fast)
+    scene.add(both, pair)
+    assert set(map(tuple, scene.picture()[..., :3].reshape(-1, 3).tolist())) <= {(255, 0, 0), (0, 0, 0)}
+
+
+@pytest.mark.parametrize("z", [0.125, 0.375, 1 / 16, 3.0])
+@pytest.mark.parametrize("scale", [1, 4, 16])
+def test_round_depths_do_not_speckle(fast, z, scale):
+    """Depths like 1/8 must not lie just between two steps, or chance decides which face is seen."""
+    for turn in (0, 90, 180, 270):
+        scene = dwp.Scene(48, 48, scale=scale / 4, turn=turn, fast=fast)
+        for size, color in ((40, "#0000ff"), (24, "#ff0000")):
+            face = upright(size, z).moved(0.25, 0.5, 0, turn=0)
+            scene.add(dwp.Quads(face.moved(turn=turn).corners, face.uv), dwp.blank(2, 2, color))
+        assert not (scene.picture()[..., 0] > 0).any()
+
+
+@pytest.mark.parametrize("distance", [None, 60])
+def test_faces_that_cross_change_places_where_they_cross(distance):
+    scene = dwp.Scene(41, 21, distance=distance)
+    scene.add(upright(20).moved(turn=30), dwp.blank(2, 2, "#ff0000"))
+    scene.add(upright(20).moved(turn=-30), dwp.blank(2, 2, "#0000ff"))
+    row = scene.picture()[10]
+    assert row[14, :3].tolist() == [255, 0, 0]  # turned counterclockwise, its left side comes closer
+    assert row[26, :3].tolist() == [0, 0, 255]
+
+
+def test_alpha_decides_between_hole_and_solid(fast):
+    for alpha, there in ((25, False), (26, True)):
+        scene = dwp.Scene(8, 8, fast=fast)
+        scene.add(upright(), np.full((2, 2, 4), alpha, np.uint8))
+        assert scene.picture()[..., 3].any() == there
+
+
+def test_target_and_place():
+    for camera in ({}, {"turn": 40, "tilt": 25}, {"turn": 40, "tilt": 25, "distance": 30}):
+        scene = dwp.Scene(60, 40, target=(5, -3, 7), scale=2, **camera)
+        assert scene.place(5, -3, 7) == pytest.approx((30, 20))
+        scene.add(upright(1).moved(8, -2, 9), dwp.blank(2, 2, "#ff0000"))
+        rows, columns = np.nonzero(scene.picture()[..., 3])
+        x, y = scene.place(8, -2, 9)
+        assert (columns.mean() + 0.5, rows.mean() + 0.5) == pytest.approx((x, y), abs=0.6)
+    with pytest.raises(ValueError, match="behind the camera"):
+        dwp.Scene(4, 4, distance=10).place(0, 0, 11)
+
+
+def test_shade_is_not_bent_by_the_distance():
+    """Half way along the face in space it is half as bright, not half way on the picture."""
+    floor = [[(-4, 0, -8), (4, 0, -8), (4, 0, 8), (-4, 0, 8)]]
+    scene = dwp.Scene(60, 60, scale=3, tilt=30, distance=16)
+    scene.add(
+        dwp.Quads(floor, [[(0, 0), (2, 0), (2, 2), (0, 2)]], [[0, 0, 1, 1]]), dwp.blank(2, 2, "#ffffff")
+    )
+    assert int(scene.picture()[30, 30, 0]) == pytest.approx(128, abs=8)
+
+
+def test_faces_close_to_the_camera():
+    scene = dwp.Scene(8, 8, distance=100)
+    scene.add(upright(z=97.5), flag())
+    assert scene.picture().any()
+
+
+def test_a_triangle_has_a_normal():
+    corners = np.array([[(0, 4, 0), (0, 4, 0), (4, 0, 0), (0, 0, 0)]], float)
+    for turns in range(4):
+        flat = dwp.Quads(np.roll(corners, turns, 1), np.zeros((1, 4, 2)))
+        assert np.allclose(flat.normals, [[0, 0, 1]])
+
+
 def test_moved():
     turned = upright().moved(1, 2, 3, turn=90)
     assert np.allclose(turned.normals, [[1, 0, 0]])
@@ -196,6 +268,13 @@ def test_wrong_shapes_are_named():
         dwp.Quads(np.zeros((2, 4, 3)), np.zeros((1, 4, 2)))
     with pytest.raises(ValueError, match="distance"):
         dwp.Scene(4, 4, distance=0)
+    with pytest.raises(ValueError, match="above 0"):
+        dwp.Scene(4, 4, detail=0)
+    with pytest.raises(ValueError, match="uv holds numbers that are not finite"):
+        dwp.Quads(upright().corners, np.full((1, 4, 2), np.nan))
+    for texture in (np.zeros((2, 2, 3), np.uint8), np.zeros((2, 2, 4)), np.zeros((0, 2, 4), np.uint8)):
+        with pytest.raises(ValueError, match="a texture is height x width x 4 of uint8"):
+            dwp.Scene(4, 4).add(upright(), texture)
     empty = dwp.Scene(4, 4)
     empty.add(dwp.join_quads([]), flag())
     assert not empty.picture().any()
@@ -206,6 +285,23 @@ def test_asking_for_numba_without_it(monkeypatch):
     assert dwp.Scene(4, 4)._draw is scenes._raster.draw
     with pytest.raises(ImportError, match="fast"):
         dwp.Scene(4, 4, fast=True)
+
+
+@pytest.mark.skipif(scenes._raster_fast is None, reason="numba is not installed")
+def test_numba_without_a_place_for_its_cache(monkeypatch):
+    fast, real = scenes._raster_fast, scenes._raster_fast.numba.njit
+
+    def njit(function=None, **options):
+        if options.get("cache"):
+
+            def refuse(_):
+                raise RuntimeError("cannot cache function: no locator available")
+
+            return refuse
+        return real(function)
+
+    monkeypatch.setattr(fast.numba, "njit", njit)
+    assert fast._translated(lambda x: x + 1)(2) == 3
 
 
 def test_tiles_on_a_block(picture):
