@@ -10,7 +10,6 @@ import numpy as np
 from dwp.color import Palette, Ramp, read_palette, to_hex
 from dwp.image import Picture
 
-
 MOST_SEAM = 1.8
 """A stronger step than this counts as a seam. Lower finds more, but takes joints between bricks for seams."""
 
@@ -72,7 +71,8 @@ def check(
             problems.append("a tile has no see-through pixels, this one has")
         elif (strength := seam(picture)) > MOST_SEAM:
             problems.append(
-                f"its edges don't join: the step across them is {strength:.1f} times the strongest one inside"
+                f"its edges may not join: the step across them is {strength:.1f} times the strongest one "
+                "inside, so look at it as a wall"
             )
     return problems
 
