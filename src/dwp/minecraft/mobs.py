@@ -561,14 +561,16 @@ def check(model: Model, texture: Picture | None = None) -> list[str]:
                     problems.append(
                         f"{name} is mirrored and has a place for each face; programs differ on that"
                     )
-            elif _whole(box.size) != tuple(box.size):
+            elif (pixels := _whole(box.size)) != tuple(box.size):
+                gone = any(count == 0 < side for count, side in zip(pixels, box.size, strict=True))
                 problems.append(
-                    f"{name} has the size {_size(box.size)}, but pixels for {_size(_whole(box.size))}: they get stretched"
+                    f"{name} has the size {_size(box.size)}, but pixels for {_size(pixels)}: they get stretched"
+                    + (", and the sides without pixels are missing in the pictures here" if gone else "")
                 )
             problems += _outside(name, regions, model.texture)
             for other, taken in placed:
-                # two boxes may share their pixels on purpose, such as both legs
-                if set(regions) != set(taken) and any(_overlap(a, b) for a in regions for b in taken):
+                # two boxes may share their pixels on purpose, all of them or a single face's
+                if any(a != b and _overlap(a, b) for a in regions for b in taken):
                     problems.append(f"{name} and {other} overlap on the texture")
             placed.append((name, regions))
     sides = [side for side in model.sides() if side.box.uv is not None]

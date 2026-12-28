@@ -365,6 +365,27 @@ def test_boxes_may_use_the_empty_corners_of_others():
     assert mobs.check(flat) == []
 
 
+def test_boxes_may_share_the_place_of_a_single_face():
+    def boxes(*south):
+        model = mobs.Model((32, 32))
+        for index, place in enumerate(south):
+            faces = {"north": {"uv": [0, 0], "uv_size": [4, 4]}, "south": {"uv": place, "uv_size": [4, 4]}}
+            model.bone(f"b{index}").box((6 * index, 0, 0), (4, 4, 4), uv=faces)
+        return mobs.check(model)
+
+    assert boxes([4, 0], [8, 0]) == []
+    assert boxes([4, 0], [6, 0]) == ["box 1 of b1 and box 1 of b0 overlap on the texture"]
+
+
+def test_check_names_sides_that_have_no_pixels():
+    model = mobs.Model((32, 32))
+    model.bone("lid").box((0, 0, 0), (3, 0.5, 3), uv=(0, 0))
+    assert mobs.check(model) == [
+        "box 1 of lid has the size 3 x 0.5 x 3, but pixels for 3 x 0 x 3: they get stretched,"
+        " and the sides without pixels are missing in the pictures here"
+    ]
+
+
 @pytest.mark.parametrize("rotation", [(0, 0, 0), (10, 0, 0), (0, 10, 0), (13, -27, 41)])
 def test_flicker_is_found_on_turned_bones_too(rotation):
     model = mobs.Model((64, 64))
