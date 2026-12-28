@@ -61,5 +61,5 @@ jobs:
           pip install .
           dwp --version
           python -m dwp guide
-          python -m dwp check examples/*s.png
+          python -m dwp check examples/icons.png examples/spells.png examples/tiles.png examples/window.png
           python -m dwp mob examples/stumpkeeper.geo.json examples/stumpkeeper.png

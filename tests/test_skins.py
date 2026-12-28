@@ -203,15 +203,16 @@ def test_the_way_round_a_box_has_no_gaps(mirror):
         assert abs(one.around[0, a] - two.around[0, b]) % (whole - 2) == 1
 
 
-def test_rows_of_bricks_are_even_on_half_pixels():
+@pytest.mark.parametrize("tall", [6, 7, 9, 12, 14, 30])
+def test_rows_of_bricks_are_even_on_half_pixels(tall):
     for height in (0, 0.5, 0.25, 1 / 3):
         model = mobs.Model((64, 64))
-        model.bone("body").box((0, height, 0), (4, 12, 4))
+        model.bone("body").box((0, height, 0), (4, tall, 4))
         front = faces(model)["front"]
         skins.bricks(ramps.STONE, wear=0)(front)
         lit = front.tones.max(1)
-        # the row under every joint is the lit upper edge of the next brick
-        assert np.flatnonzero(np.diff(lit) > 0.2).tolist() == [3, 7]
+        # the row under every joint is the lit upper edge of the next brick; four rows to a brick, from the ground up
+        assert np.flatnonzero(np.diff(lit) > 0.2).tolist() == list(range((tall - 1) % 4, tall - 1, 4)), height
 
 
 @pytest.mark.parametrize("size", [(3, 0.5, 3), (0.4, 3, 3), (3.5, 4.2, 2.9), (0, 4, 0)])
