@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (2026-12-31)
+
+The library is unchanged. The README, which is also the page on PyPI, has badges in place of its heading, and the
+install command and the link to PyPI stand at the top.
+
 ## 0.2.0 (2026-12-28)
 
 The first version on PyPI: things in space, from mobs to landscapes and titles.
