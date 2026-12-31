@@ -30,12 +30,8 @@ no traced art.
 
 ## Install
 
-Python 3.12 or newer, on Linux or Windows. It needs only numpy and Pillow.
-
-```bash
-pip install draw-with-python
-uv add --dev draw-with-python   # in a uv project
-```
+Python 3.12 or newer, on Linux or Windows. It needs only numpy and Pillow. In a uv project:
+`uv add --dev draw-with-python`.
 
 With numba, large scenes such as landscapes are drawn several times faster: `pip install "draw-with-python[fast]"`.
 

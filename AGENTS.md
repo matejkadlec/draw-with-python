@@ -100,8 +100,8 @@ Then what ran and passed, and what was not checked. End with a question only whe
 
    ```bash
    git fetch origin
-   git tag -a v0.2.0 -m "draw-with-python 0.2.0" origin/master
-   git push origin v0.2.0
+   git tag -a vX.Y.Z -m "draw-with-python X.Y.Z" origin/master
+   git push origin vX.Y.Z
    ```
 3. The tag starts `.github/workflows/release.yml`, which tests, builds and publishes to
    [PyPI](https://pypi.org/project/draw-with-python/). A version there can't be replaced, only followed by a new one.
