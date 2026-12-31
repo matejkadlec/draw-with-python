@@ -9,6 +9,12 @@
 Draw pixel art in code. Made for Claude and other coding agents, and usable by people. It is general, but leans toward
 Minecraft textures.
 
+```bash
+pip install draw-with-python
+```
+
+The package is on PyPI: <https://pypi.org/project/draw-with-python/>
+
 ![A landscape of blocks](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/landscape.png)
 
 ![Item icons](https://raw.githubusercontent.com/matejkadlec/draw-with-python/master/docs/images/icons.png)
@@ -28,8 +34,7 @@ Python 3.12 or newer, on Linux or Windows. It needs only numpy and Pillow.
 
 ```bash
 pip install draw-with-python
-# or, in a uv project
-uv add --dev draw-with-python
+uv add --dev draw-with-python   # in a uv project
 ```
 
 With numba, large scenes such as landscapes are drawn several times faster: `pip install "draw-with-python[fast]"`.
